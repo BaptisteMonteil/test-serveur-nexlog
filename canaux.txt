@@ -1,0 +1,70 @@
+﻿== Security
+name: Security
+enabled: true
+type: Admin
+owningPublisher: 
+isolation: Custom
+channelAccess: O:BAG:SYD:(A;;0xf0005;;;SY)(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)
+logging:
+  logFileName: %SystemRoot%\System32\Winevt\Logs\Security.evtx
+  retention: false
+  autoBackup: false
+  maxSize: 20971520
+publishing:
+  fileMax: 1
+== System
+name: System
+enabled: true
+type: Admin
+owningPublisher: 
+isolation: System
+channelAccess: O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x3;;;BO)(A;;0x5;;;SO)(A;;0x1;;;IU)(A;;0x3;;;SU)(A;;0x1;;;S-1-5-3)(A;;0x2;;;S-1-5-33)(A;;0x1;;;S-1-5-32-573)
+logging:
+  logFileName: %SystemRoot%\System32\Winevt\Logs\System.evtx
+  retention: false
+  autoBackup: false
+  maxSize: 20971520
+publishing:
+  fileMax: 1
+== Microsoft-Windows-Windows Defender/Operational
+name: Microsoft-Windows-Windows Defender/Operational
+enabled: true
+type: Operational
+owningPublisher: Microsoft-Windows-Windows Defender
+isolation: System
+channelAccess: O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x3;;;BO)(A;;0x5;;;SO)(A;;0x1;;;IU)(A;;0x3;;;SU)(A;;0x1;;;S-1-5-3)(A;;0x2;;;S-1-5-33)(A;;0x1;;;S-1-5-32-573)
+logging:
+  logFileName: %SystemRoot%\System32\Winevt\Logs\Microsoft-Windows-Windows Defender%4Operational.evtx
+  retention: false
+  autoBackup: false
+  maxSize: 16777216
+publishing:
+  fileMax: 1
+== Microsoft-Windows-PowerShell/Operational
+name: Microsoft-Windows-PowerShell/Operational
+enabled: true
+type: Operational
+owningPublisher: Microsoft-Windows-PowerShell
+isolation: Application
+channelAccess: O:BAG:SYD:(A;;0x2;;;S-1-15-2-1)(A;;0x2;;;S-1-15-3-1024-3153509613-960666767-3724611135-2725662640-12138253-543910227-1950414635-4190290187)(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x7;;;SO)(A;;0x3;;;IU)(A;;0x3;;;SU)(A;;0x3;;;S-1-5-3)(A;;0x3;;;S-1-5-33)(A;;0x1;;;S-1-5-32-573)
+logging:
+  logFileName: %SystemRoot%\System32\Winevt\Logs\Microsoft-Windows-PowerShell%4Operational.evtx
+  retention: false
+  autoBackup: false
+  maxSize: 15728640
+publishing:
+  fileMax: 1
+== Microsoft-Windows-Partition/Diagnostic
+name: Microsoft-Windows-Partition/Diagnostic
+enabled: true
+type: Operational
+owningPublisher: Microsoft-Windows-Partition
+isolation: System
+channelAccess: O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x3;;;BO)(A;;0x5;;;SO)(A;;0x1;;;IU)(A;;0x3;;;SU)(A;;0x1;;;S-1-5-3)(A;;0x2;;;S-1-5-33)(A;;0x1;;;S-1-5-32-573)
+logging:
+  logFileName: %SystemRoot%\System32\Winevt\Logs\Microsoft-Windows-Partition%4Diagnostic.evtx
+  retention: false
+  autoBackup: false
+  maxSize: 16777216
+publishing:
+  fileMax: 1

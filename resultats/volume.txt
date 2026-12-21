@@ -1,0 +1,28 @@
+﻿
+canal       Count Name 
+-----       ----- ---- 
+Security      180 4688 
+Security       68 4674 
+Security       11 4776 
+Security       11 4648 
+Security       10 4625 
+Security        8 4799 
+Security        5 4719 
+Security        4 4672 
+Security        4 4738 
+Security        4 4627 
+Security        4 4624 
+Security        3 4616 
+Security        2 4724 
+Security        2 4798 
+Security        2 4950 
+System          4 7036 
+System          3 1    
+System          3 24   
+System          2 7040 
+System          1 16977
+System          1 7045 
+Application     1 1001 
+Application     1 1000 
+
+

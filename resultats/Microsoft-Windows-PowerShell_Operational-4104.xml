@@ -1,0 +1,674 @@
+﻿<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-PowerShell' Guid='{a0c1853b-5c40-4b15-8766-3cf1c58f985a}'/><EventID>4104</EventID><Version>1</Version><Level>3</Level><Task>2</Task><Opcode>15</Opcode><Keywords>0x0</Keywords><TimeCreated SystemTime='2026-12-21T22:54:55.0831864Z'/><EventRecordID>12075</EventRecordID><Correlation ActivityID='{003f11fe-4285-0000-c39e-4fa09d91dd01}'/><Execution ProcessID='2528' ThreadID='3540'/><Channel>Microsoft-Windows-PowerShell/Operational</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><EventData><Data Name='MessageNumber'>1</Data><Data Name='MessageTotal'>1</Data><Data Name='ScriptBlockText'>
+#requires -version 3.0
+
+try { Microsoft.PowerShell.Core\Set-StrictMode -Off } catch { }
+
+$script:MyModule = $MyInvocation.MyCommand.ScriptBlock.Module
+
+$script:ClassName = 'root/standardcimv2/MSFT_NetGPO'
+$script:ClassVersion = '1.0.0'
+$script:ModuleVersion = '1.0.0.0'
+$script:ObjectModelWrapper = [Microsoft.PowerShell.Cmdletization.Cim.CimCmdletAdapter]
+
+$script:PrivateData = [System.Collections.Generic.Dictionary[string,string]]::new()
+
+Microsoft.PowerShell.Core\Export-ModuleMember -Function @()
+        
+
+function __cmdletization_BindCommonParameters
+{
+    param(
+        $__cmdletization_objectModelWrapper,
+        $myPSBoundParameters
+    )       
+                
+
+        if ($myPSBoundParameters.ContainsKey('CimSession')) { 
+            $__cmdletization_objectModelWrapper.PSObject.Properties['CimSession'].Value = $myPSBoundParameters['CimSession'] 
+        }
+                    
+
+        if ($myPSBoundParameters.ContainsKey('ThrottleLimit')) { 
+            $__cmdletization_objectModelWrapper.PSObject.Properties['ThrottleLimit'].Value = $myPSBoundParameters['ThrottleLimit'] 
+        }
+                    
+
+        if ($myPSBoundParameters.ContainsKey('AsJob')) { 
+            $__cmdletization_objectModelWrapper.PSObject.Properties['AsJob'].Value = $myPSBoundParameters['AsJob'] 
+        }
+                    
+
+}
+                
+
+function Open-NetGPO
+{
+    [CmdletBinding(PositionalBinding=$false)]
+    
+    [OutputType([System.String])]
+    param(
+    
+    [Parameter(ParameterSetName='Open0', Mandatory=$true, Position=0)]
+    [string]
+    ${PolicyStore},
+
+    [Parameter(ParameterSetName='Open0')]
+    [string]
+    ${DomainController},
+
+    [Parameter(ParameterSetName='Open0')]
+    [Alias('Session')]
+    [ValidateNotNullOrEmpty()]
+    [CimSession[]]
+    ${CimSession},
+
+    [Parameter(ParameterSetName='Open0')]
+    [int]
+    ${ThrottleLimit},
+
+    [Parameter(ParameterSetName='Open0')]
+    [switch]
+    ${AsJob})
+
+    DynamicParam {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper = $script:ObjectModelWrapper::new()
+                $__cmdletization_objectModelWrapper.Initialize($PSCmdlet, $script:ClassName, $script:ClassVersion, $script:ModuleVersion, $script:PrivateData)
+
+                if ($__cmdletization_objectModelWrapper -is [System.Management.Automation.IDynamicParameters])
+                {
+                    ([System.Management.Automation.IDynamicParameters]$__cmdletization_objectModelWrapper).GetDynamicParameters()
+                }
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+
+    Begin {
+        $__cmdletization_exceptionHasBeenThrown = $false
+        try 
+        {
+            __cmdletization_BindCommonParameters $__cmdletization_objectModelWrapper $PSBoundParameters
+            $__cmdletization_objectModelWrapper.BeginProcessing()
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    Process {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+      $__cmdletization_methodParameters = [System.Collections.Generic.List[Microsoft.PowerShell.Cmdletization.MethodParameter]]::new()
+
+        [object]$__cmdletization_defaultValue = $null
+        [object]$__cmdletization_defaultValueIsPresent = $false
+        if ($PSBoundParameters.ContainsKey('PolicyStore')) {
+          [object]$__cmdletization_value = ${PolicyStore}
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'PolicyStore'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+        } else {
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'PolicyStore'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+        }
+        $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+        [object]$__cmdletization_defaultValue = $null
+        [object]$__cmdletization_defaultValueIsPresent = $false
+        if ($PSBoundParameters.ContainsKey('DomainController')) {
+          [object]$__cmdletization_value = ${DomainController}
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DomainController'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+        } else {
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DomainController'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+        }
+        $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+        [object]$__cmdletization_defaultValue = $null
+        [object]$__cmdletization_defaultValueIsPresent = $false
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'GPOSession'; ParameterType = 'System.String'; Bindings = 'Out'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+        $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+      $__cmdletization_returnValue = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{ Name = 'ReturnValue'; ParameterType = 'System.Int32'; Bindings = 'Error'; Value = $null; IsValuePresent = $false }
+      $__cmdletization_methodInvocationInfo = [Microsoft.PowerShell.Cmdletization.MethodInvocationInfo]::new('Open', $__cmdletization_methodParameters, $__cmdletization_returnValue)
+      $__cmdletization_objectModelWrapper.ProcessRecord($__cmdletization_methodInvocationInfo)
+
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    End {
+        try
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper.EndProcessing()
+            }
+        }
+        catch
+        {
+            throw
+        }
+    }
+
+    # .EXTERNALHELP NetGPO.cmdletDefinition.cdxml-Help.xml
+}
+Microsoft.PowerShell.Core\Export-ModuleMember -Function 'Open-NetGPO' -Alias '*'
+        
+
+function Save-NetGPO
+{
+    [CmdletBinding(PositionalBinding=$false)]
+    
+    
+    param(
+    
+    [Parameter(ParameterSetName='Save1', Mandatory=$true, Position=0)]
+    [string]
+    ${GPOSession},
+
+    [Parameter(ParameterSetName='Save1')]
+    [Alias('Session')]
+    [ValidateNotNullOrEmpty()]
+    [CimSession[]]
+    ${CimSession},
+
+    [Parameter(ParameterSetName='Save1')]
+    [int]
+    ${ThrottleLimit},
+
+    [Parameter(ParameterSetName='Save1')]
+    [switch]
+    ${AsJob})
+
+    DynamicParam {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper = $script:ObjectModelWrapper::new()
+                $__cmdletization_objectModelWrapper.Initialize($PSCmdlet, $script:ClassName, $script:ClassVersion, $script:ModuleVersion, $script:PrivateData)
+
+                if ($__cmdletization_objectModelWrapper -is [System.Management.Automation.IDynamicParameters])
+                {
+                    ([System.Management.Automation.IDynamicParameters]$__cmdletization_objectModelWrapper).GetDynamicParameters()
+                }
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+
+    Begin {
+        $__cmdletization_exceptionHasBeenThrown = $false
+        try 
+        {
+            __cmdletization_BindCommonParameters $__cmdletization_objectModelWrapper $PSBoundParameters
+            $__cmdletization_objectModelWrapper.BeginProcessing()
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    Process {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+      $__cmdletization_methodParameters = [System.Collections.Generic.List[Microsoft.PowerShell.Cmdletization.MethodParameter]]::new()
+
+        [object]$__cmdletization_defaultValue = $null
+        [object]$__cmdletization_defaultValueIsPresent = $false
+        if ($PSBoundParameters.ContainsKey('GPOSession')) {
+          [object]$__cmdletization_value = ${GPOSession}
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'GPOSession'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+        } else {
+          $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'GPOSession'; ParameterType = 'System.String'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+        }
+        $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+      $__cmdletization_returnValue = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{ Name = 'ReturnValue'; ParameterType = 'System.Int32'; Bindings = 'Error'; Value = $null; IsValuePresent = $false }
+      $__cmdletization_methodInvocationInfo = [Microsoft.PowerShell.Cmdletization.MethodInvocationInfo]::new('Save', $__cmdletization_methodParameters, $__cmdletization_returnValue)
+      $__cmdletization_objectModelWrapper.ProcessRecord($__cmdletization_methodInvocationInfo)
+
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    End {
+        try
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper.EndProcessing()
+            }
+        }
+        catch
+        {
+            throw
+        }
+    }
+
+    # .EXTERNALHELP NetGPO.cmdletDefinition.cdxml-Help.xml
+}
+Microsoft.PowerShell.Core\Export-ModuleMember -Function 'Save-NetGPO' -Alias '*'
+        
+</Data><Data Name='ScriptBlockId'>ac8ff3a8-e05d-403b-ae59-5295157738e4</Data><Data Name='Path'></Data></EventData></Event>
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-PowerShell' Guid='{a0c1853b-5c40-4b15-8766-3cf1c58f985a}'/><EventID>4104</EventID><Version>1</Version><Level>3</Level><Task>2</Task><Opcode>15</Opcode><Keywords>0x0</Keywords><TimeCreated SystemTime='2026-12-21T22:54:55.0692929Z'/><EventRecordID>12074</EventRecordID><Correlation ActivityID='{003f11fe-4285-0002-3ebe-4fa09d91dd01}'/><Execution ProcessID='2528' ThreadID='3540'/><Channel>Microsoft-Windows-PowerShell/Operational</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><EventData><Data Name='MessageNumber'>3</Data><Data Name='MessageTotal'>3</Data><Data Name='ScriptBlockText'>     $__cmdletization_objectModelWrapper.EndProcessing()
+            }
+        }
+        catch
+        {
+            throw
+        }
+    }
+
+    # .EXTERNALHELP NetFirewallHyperVVMSetting.cmdletDefinition.cdxml-Help.xml
+}
+Microsoft.PowerShell.Core\Export-ModuleMember -Function 'Remove-NetFirewallHyperVVMSetting' -Alias '*'
+        
+</Data><Data Name='ScriptBlockId'>935f2515-bbca-4ad7-9756-9001476d4142</Data><Data Name='Path'></Data></EventData></Event>
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-PowerShell' Guid='{a0c1853b-5c40-4b15-8766-3cf1c58f985a}'/><EventID>4104</EventID><Version>1</Version><Level>3</Level><Task>2</Task><Opcode>15</Opcode><Keywords>0x0</Keywords><TimeCreated SystemTime='2026-12-21T22:54:55.0692874Z'/><EventRecordID>12073</EventRecordID><Correlation ActivityID='{003f11fe-4285-0002-3ebe-4fa09d91dd01}'/><Execution ProcessID='2528' ThreadID='3540'/><Channel>Microsoft-Windows-PowerShell/Operational</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><EventData><Data Name='MessageNumber'>2</Data><Data Name='MessageTotal'>3</Data><Data Name='ScriptBlockText'>tFirewallHyperVVMSetting.cmdletDefinition.cdxml-Help.xml
+}
+Microsoft.PowerShell.Core\Export-ModuleMember -Function 'Get-NetFirewallHyperVVMSetting' -Alias '*'
+        
+
+function Set-NetFirewallHyperVVMSetting
+{
+    [CmdletBinding(SupportsShouldProcess=$true, ConfirmImpact='Medium', PositionalBinding=$false)]
+    
+    [OutputType([Microsoft.Management.Infrastructure.CimInstance])]
+[OutputType('Microsoft.Management.Infrastructure.CimInstance#root/standardcimv2/MSFT_NetFirewallHyperVVMSetting')]
+
+    param(
+    
+    [Parameter(ParameterSetName='ByName', Mandatory=$true, Position=0)]
+    [Alias('VMCreatorId')]
+    [ValidateNotNull()]
+    [string[]]
+    ${Name},
+
+    [Parameter(ParameterSetName='ByName')]
+    [string]
+    ${PolicyStore},
+
+    [Parameter(ParameterSetName='ByName')]
+    [string]
+    ${GPOSession},
+
+    [Parameter(ParameterSetName='InputObject (cdxml)', Mandatory=$true, ValueFromPipeline=$true)]
+    [PSTypeName('Microsoft.Management.Infrastructure.CimInstance#MSFT_NetFirewallHyperVVMSetting')]
+    [ValidateNotNull()]
+    [ciminstance[]]
+    ${InputObject},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean]
+    ${Enabled},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action]
+    ${DefaultInboundAction},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action]
+    ${DefaultOutboundAction},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean]
+    ${LoopbackEnabled},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean]
+    ${AllowHostPolicyMerge},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Alias('Session')]
+    [ValidateNotNullOrEmpty()]
+    [CimSession[]]
+    ${CimSession},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [int]
+    ${ThrottleLimit},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [switch]
+    ${AsJob},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [switch]
+    ${PassThru})
+
+    DynamicParam {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper = $script:ObjectModelWrapper::new()
+                $__cmdletization_objectModelWrapper.Initialize($PSCmdlet, $script:ClassName, $script:ClassVersion, $script:ModuleVersion, $script:PrivateData)
+
+                if ($__cmdletization_objectModelWrapper -is [System.Management.Automation.IDynamicParameters])
+                {
+                    ([System.Management.Automation.IDynamicParameters]$__cmdletization_objectModelWrapper).GetDynamicParameters()
+                }
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+
+    Begin {
+        $__cmdletization_exceptionHasBeenThrown = $false
+        try 
+        {
+            __cmdletization_BindCommonParameters $__cmdletization_objectModelWrapper $PSBoundParameters
+            $__cmdletization_objectModelWrapper.BeginProcessing()
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    Process {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+    $__cmdletization_queryBuilder = $__cmdletization_objectModelWrapper.GetQueryBuilder()
+    if ($PSBoundParameters.ContainsKey('Name') -and (@('ByName') -contains $PSCmdlet.ParameterSetName )) {
+        $__cmdletization_values = @(${Name})
+        $__cmdletization_queryBuilder.FilterByProperty('Name', $__cmdletization_values, $true, 'Default')
+    }
+    if ($PSBoundParameters.ContainsKey('PolicyStore') -and (@('ByName') -contains $PSCmdlet.ParameterSetName )) {
+    $__cmdletization_queryBuilder.AddQueryOption('PolicyStore', ${PolicyStore})
+    }
+    if ($PSBoundParameters.ContainsKey('GPOSession') -and (@('ByName') -contains $PSCmdlet.ParameterSetName )) {
+    $__cmdletization_queryBuilder.AddQueryOption('GPOSession', ${GPOSession})
+    }
+
+
+    $__cmdletization_methodParameters = [System.Collections.Generic.List[Microsoft.PowerShell.Cmdletization.MethodParameter]]::new()
+    switch -exact ($PSCmdlet.ParameterSetName) { 
+        { @('ByName', 'InputObject (cdxml)') -contains $_ } {
+          [object]$__cmdletization_defaultValue = $null
+          [object]$__cmdletization_defaultValueIsPresent = $false
+          if ($PSBoundParameters.ContainsKey('Enabled')) {
+            [object]$__cmdletization_value = ${Enabled}
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'Enabled'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+          } else {
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'Enabled'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+          }
+          $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+          [object]$__cmdletization_defaultValue = $null
+          [object]$__cmdletization_defaultValueIsPresent = $false
+          if ($PSBoundParameters.ContainsKey('DefaultInboundAction')) {
+            [object]$__cmdletization_value = ${DefaultInboundAction}
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DefaultInboundAction'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+          } else {
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DefaultInboundAction'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+          }
+          $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+          [object]$__cmdletization_defaultValue = $null
+          [object]$__cmdletization_defaultValueIsPresent = $false
+          if ($PSBoundParameters.ContainsKey('DefaultOutboundAction')) {
+            [object]$__cmdletization_value = ${DefaultOutboundAction}
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DefaultOutboundAction'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+          } else {
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'DefaultOutboundAction'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.Action'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+          }
+          $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+          [object]$__cmdletization_defaultValue = $null
+          [object]$__cmdletization_defaultValueIsPresent = $false
+          if ($PSBoundParameters.ContainsKey('LoopbackEnabled')) {
+            [object]$__cmdletization_value = ${LoopbackEnabled}
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'LoopbackEnabled'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+          } else {
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'LoopbackEnabled'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+          }
+          $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+          [object]$__cmdletization_defaultValue = $null
+          [object]$__cmdletization_defaultValueIsPresent = $false
+          if ($PSBoundParameters.ContainsKey('AllowHostPolicyMerge')) {
+            [object]$__cmdletization_value = ${AllowHostPolicyMerge}
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'AllowHostPolicyMerge'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_value; IsValuePresent = $true}
+          } else {
+            $__cmdletization_methodParameter = [Microsoft.PowerShell.Cmdletization.MethodParameter]@{Name = 'AllowHostPolicyMerge'; ParameterType = 'Microsoft.PowerShell.Cmdletization.GeneratedTypes.NetSecurity.GpoBoolean'; Bindings = 'In'; Value = $__cmdletization_defaultValue; IsValuePresent = $__cmdletization_defaultValueIsPresent}
+          }
+          $__cmdletization_methodParameters.Add($__cmdletization_methodParameter)
+
+      $__cmdletization_returnValue = $null
+      $__cmdletization_methodInvocationInfo = [Microsoft.PowerShell.Cmdletization.MethodInvocationInfo]::new('cim:ModifyInstance', $__cmdletization_methodParameters, $__cmdletization_returnValue)
+      $__cmdletization_passThru = $PSBoundParameters.ContainsKey('PassThru') -and $PassThru
+            if ($PSBoundParameters.ContainsKey('InputObject')) {
+                foreach ($x in $InputObject) { $__cmdletization_objectModelWrapper.ProcessRecord($x, $__cmdletization_methodInvocationInfo, $__cmdletization_PassThru) }
+            } else {
+                $__cmdletization_objectModelWrapper.ProcessRecord($__cmdletization_queryBuilder, $__cmdletization_methodInvocationInfo, $__cmdletization_PassThru)
+            }
+        }
+    }
+
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    End {
+        try
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper.EndProcessing()
+            }
+        }
+        catch
+        {
+            throw
+        }
+    }
+
+    # .EXTERNALHELP NetFirewallHyperVVMSetting.cmdletDefinition.cdxml-Help.xml
+}
+Microsoft.PowerShell.Core\Export-ModuleMember -Function 'Set-NetFirewallHyperVVMSetting' -Alias '*'
+        
+
+function Remove-NetFirewallHyperVVMSetting
+{
+    [CmdletBinding(DefaultParameterSetName='GetAll', SupportsShouldProcess=$true, ConfirmImpact='Medium', PositionalBinding=$false)]
+    
+    [OutputType([Microsoft.Management.Infrastructure.CimInstance])]
+[OutputType('Microsoft.Management.Infrastructure.CimInstance#root/standardcimv2/MSFT_NetFirewallHyperVVMSetting')]
+
+    param(
+    
+    [Parameter(ParameterSetName='ByName', Mandatory=$true, Position=0)]
+    [Alias('VMCreatorId')]
+    [ValidateNotNull()]
+    [string[]]
+    ${Name},
+
+    [Parameter(ParameterSetName='GetAll')]
+    [switch]
+    ${All},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [string]
+    ${PolicyStore},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [string]
+    ${GPOSession},
+
+    [Parameter(ParameterSetName='InputObject (cdxml)', Mandatory=$true, ValueFromPipeline=$true)]
+    [PSTypeName('Microsoft.Management.Infrastructure.CimInstance#MSFT_NetFirewallHyperVVMSetting')]
+    [ValidateNotNull()]
+    [ciminstance[]]
+    ${InputObject},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [Alias('Session')]
+    [ValidateNotNullOrEmpty()]
+    [CimSession[]]
+    ${CimSession},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [int]
+    ${ThrottleLimit},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [switch]
+    ${AsJob},
+
+    [Parameter(ParameterSetName='ByName')]
+    [Parameter(ParameterSetName='GetAll')]
+    [Parameter(ParameterSetName='InputObject (cdxml)')]
+    [switch]
+    ${PassThru})
+
+    DynamicParam {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+                $__cmdletization_objectModelWrapper = $script:ObjectModelWrapper::new()
+                $__cmdletization_objectModelWrapper.Initialize($PSCmdlet, $script:ClassName, $script:ClassVersion, $script:ModuleVersion, $script:PrivateData)
+
+                if ($__cmdletization_objectModelWrapper -is [System.Management.Automation.IDynamicParameters])
+                {
+                    ([System.Management.Automation.IDynamicParameters]$__cmdletization_objectModelWrapper).GetDynamicParameters()
+                }
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+
+    Begin {
+        $__cmdletization_exceptionHasBeenThrown = $false
+        try 
+        {
+            __cmdletization_BindCommonParameters $__cmdletization_objectModelWrapper $PSBoundParameters
+            $__cmdletization_objectModelWrapper.BeginProcessing()
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    Process {
+        try 
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+    $__cmdletization_queryBuilder = $__cmdletization_objectModelWrapper.GetQueryBuilder()
+    if ($PSBoundParameters.ContainsKey('Name') -and (@('ByName') -contains $PSCmdlet.ParameterSetName )) {
+        $__cmdletization_values = @(${Name})
+        $__cmdletization_queryBuilder.FilterByProperty('Name', $__cmdletization_values, $true, 'Default')
+    }
+    if ($PSBoundParameters.ContainsKey('All') -and (@('GetAll') -contains $PSCmdlet.ParameterSetName )) {
+    $__cmdletization_queryBuilder.AddQueryOption('All', ${All})
+    }
+    if ($PSBoundParameters.ContainsKey('PolicyStore') -and (@('ByName', 'GetAll') -contains $PSCmdlet.ParameterSetName )) {
+    $__cmdletization_queryBuilder.AddQueryOption('PolicyStore', ${PolicyStore})
+    }
+    if ($PSBoundParameters.ContainsKey('GPOSession') -and (@('ByName', 'GetAll') -contains $PSCmdlet.ParameterSetName )) {
+    $__cmdletization_queryBuilder.AddQueryOption('GPOSession', ${GPOSession})
+    }
+
+
+    $__cmdletization_methodParameters = [System.Collections.Generic.List[Microsoft.PowerShell.Cmdletization.MethodParameter]]::new()
+    switch -exact ($PSCmdlet.ParameterSetName) { 
+        { @('ByName', 'GetAll', 'InputObject (cdxml)') -contains $_ } {
+      $__cmdletization_returnValue = $null
+      $__cmdletization_methodInvocationInfo = [Microsoft.PowerShell.Cmdletization.MethodInvocationInfo]::new('cim:DeleteInstance', $__cmdletization_methodParameters, $__cmdletization_returnValue)
+      $__cmdletization_passThru = $PSBoundParameters.ContainsKey('PassThru') -and $PassThru
+            if ($PSBoundParameters.ContainsKey('InputObject')) {
+                foreach ($x in $InputObject) { $__cmdletization_objectModelWrapper.ProcessRecord($x, $__cmdletization_methodInvocationInfo, $__cmdletization_PassThru) }
+            } else {
+                $__cmdletization_objectModelWrapper.ProcessRecord($__cmdletization_queryBuilder, $__cmdletization_methodInvocationInfo, $__cmdletization_PassThru)
+            }
+        }
+    }
+
+            }
+        }
+        catch
+        {
+            $__cmdletization_exceptionHasBeenThrown = $true
+            throw
+        }
+    }
+        
+
+    End {
+        try
+        {
+            if (-not $__cmdletization_exceptionHasBeenThrown)
+            {
+           </Data><Data Name='ScriptBlockId'>935f2515-bbca-4ad7-9756-9001476d4142</Data><Data Name='Path'></Data></EventData></Event>

@@ -1,0 +1,37 @@
+﻿Security 4647 : aucun
+Security 4771 : aucun
+Security 1102 : aucun
+System 104 : aucun
+System 1074 : aucun
+System 6006 : aucun
+System 20001 : aucun
+Microsoft-Windows-Windows Defender/Operational 1006 : aucun
+Microsoft-Windows-Windows Defender/Operational 1007 : aucun
+Microsoft-Windows-Windows Defender/Operational 1013 : aucun
+Microsoft-Windows-Windows Defender/Operational 1015 : aucun
+Microsoft-Windows-Windows Defender/Operational 1116 : aucun
+Microsoft-Windows-Windows Defender/Operational 1117 : aucun
+Microsoft-Windows-Windows Defender/Operational 1118 : aucun
+Microsoft-Windows-Windows Defender/Operational 1119 : aucun
+Microsoft-Windows-Windows Defender/Operational 5004 : aucun
+Microsoft-Windows-Windows Defender/Operational 5010 : aucun
+Microsoft-Windows-Windows Defender/Operational 5012 : aucun
+Microsoft-Windows-Windows Defender/Operational 5013 : aucun
+Microsoft-Windows-Windows Defender/Operational 1150 : aucun
+Microsoft-Windows-Windows Defender/Operational 1151 : aucun
+Microsoft-Windows-PowerShell/Operational 4103 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2002 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2003 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2004 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2005 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2006 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2032 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2071 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2073 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2083 : aucun
+Microsoft-Windows-Windows Firewall With Advanced Security/Firewall 2099 : aucun
+Microsoft-Windows-TaskScheduler/Operational 106 : aucun
+Microsoft-Windows-TaskScheduler/Operational 140 : aucun
+Microsoft-Windows-TaskScheduler/Operational 141 : aucun
+Application 11707 : aucun
+Application 1042 : aucun
