@@ -46,7 +46,7 @@ $s = Start-Process "$base\nexlog-serveur.exe" -ArgumentList '--config', "$base\s
 Start-Sleep 4
 $code = ((& "$base\nexlog-serveur.exe" --config "$base\serveur.toml" code | Out-String).Trim() -split ' ')[-1]
 Verifier "code de première connexion lu ($($code.Length) caractères)" ($code.Length -ge 8)
-Api POST '/api/initialiser' @{ code = $code; entreprise = 'Essai Windows'; horaires = @{ debut = 8; fin = 18; jours = @(0, 1, 2, 3, 4) }; courriel_entreprise = ''; prestataire_nom = ''; prestataire_telephone = ''; courriel_prestataire = ''; nom = 'Essai'; identifiant = 'essai'; mot_de_passe = 'motdepasse-essai-2026' } | Out-Null
+Api POST '/api/initialiser' @{ code = $code; entreprise = 'Essai Windows'; horaires = @{ debut = '08:00'; fin = '18:00'; jours = @(0, 1, 2, 3, 4) }; courriel_entreprise = ''; prestataire_nom = ''; prestataire_telephone = ''; courriel_prestataire = ''; nom = 'Essai'; identifiant = 'essai'; mot_de_passe = 'motdepasse-essai-2026' } | Out-Null
 Api POST '/api/connexion' @{ identifiant = 'essai'; mot_de_passe = 'motdepasse-essai-2026' } | Out-Null
 $jeton = Api POST '/api/jetons' @{ heures = 1; machines = 2 }
 
