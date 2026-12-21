@@ -4,6 +4,7 @@
 # il crée des comptes, coupe l'antivirus et vide le journal de sécurité.
 param([string]$Serveur, [string]$Agent, [string]$Resultats = 'resultats')
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force $Resultats | Out-Null
 $Resultats = (Resolve-Path $Resultats).Path
@@ -43,7 +44,7 @@ ecoute = "0.0.0.0:18444"
 "@ -Encoding ASCII
 $s = Start-Process "$base\nexlog-serveur.exe" -ArgumentList '--config', "$base\serveur.toml", 'demarrer' -RedirectStandardOutput "$Resultats\serveur.txt" -RedirectStandardError "$Resultats\serveur-erreurs.txt" -PassThru -WindowStyle Hidden
 Start-Sleep 4
-$code = [regex]::Match((& "$base\nexlog-serveur.exe" --config "$base\serveur.toml" code | Out-String), '[A-Z0-9]{4}-[A-Z0-9]{4}(-[A-Z0-9]{4})*').Value
+$code = ((& "$base\nexlog-serveur.exe" --config "$base\serveur.toml" code | Out-String).Trim() -split ' ')[-1]
 Verifier "code de première connexion lu ($($code.Length) caractères)" ($code.Length -ge 8)
 Api POST '/api/initialiser' @{ code = $code; entreprise = 'Essai Windows'; horaires = @{ debut = 8; fin = 18; jours = @(0, 1, 2, 3, 4) }; courriel_entreprise = ''; prestataire_nom = ''; prestataire_telephone = ''; courriel_prestataire = ''; nom = 'Essai'; identifiant = 'essai'; mot_de_passe = 'motdepasse-essai-2026' } | Out-Null
 Api POST '/api/connexion' @{ identifiant = 'essai'; mot_de_passe = 'motdepasse-essai-2026' } | Out-Null
@@ -124,5 +125,7 @@ Verifier "service retiré" (-not (Get-Service NexlogAgent -ErrorAction SilentlyC
 Verifier "dossiers retirés" (-not (Test-Path 'C:\Program Files\Nexlog') -and -not (Test-Path 'C:\ProgramData\Nexlog'))
 Verifier "politique d'audit d'origine remise" ((& auditpol.exe /get /category:* /r | Out-String) -eq $avantAudit)
 Stop-Process $s
+foreach ($f in Get-ChildItem $Resultats -Filter '*.json') { Write-Host "::group::$($f.Name)"; Get-Content $f.FullName -Raw -Encoding UTF8 | Write-Host; Write-Host '::endgroup::' }
+foreach ($f in 'agent.log', 'serveur.txt', 'serveur-erreurs.txt') { Write-Host "::group::$f"; Get-Content "$Resultats\$f" -Encoding UTF8 -ErrorAction SilentlyContinue | Write-Host; Write-Host '::endgroup::' }
 if ($echecs) { Noter "ÉCHECS : $($echecs -join ' | ')"; exit 1 }
 Noter 'Tout est bon.'
