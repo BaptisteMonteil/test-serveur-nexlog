@@ -18,6 +18,8 @@ CREATE TABLE agents(
   ip TEXT NOT NULL DEFAULT '',
   empreinte TEXT NOT NULL UNIQUE,   -- SHA-256 du certificat en cours
   cert_expire INTEGER NOT NULL,
+  suivante TEXT NOT NULL DEFAULT '',-- certificat renouvelé, pas encore utilisé par l'agent
+  suivante_expire INTEGER NOT NULL DEFAULT 0,
   cree INTEGER NOT NULL,
   vu INTEGER NOT NULL,
   derive_ms INTEGER NOT NULL DEFAULT 0,
@@ -135,9 +137,10 @@ CREATE TABLE activite(
 );
 CREATE TABLE reglages(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE archives(
-  jour TEXT PRIMARY KEY, fichier TEXT NOT NULL, evenements INTEGER NOT NULL, octets INTEGER NOT NULL,
+  ordre INTEGER PRIMARY KEY, jour TEXT NOT NULL UNIQUE, fichier TEXT NOT NULL,
+  evenements INTEGER NOT NULL, dernier_id INTEGER NOT NULL, octets INTEGER NOT NULL,
   sha256 TEXT NOT NULL, precedent TEXT NOT NULL, chaine TEXT NOT NULL, cree INTEGER NOT NULL, supprimee INTEGER
-) WITHOUT ROWID;
+);
 "#];
 
 /// Usage prévu d'une connexion : règle la mémoire et la durabilité.

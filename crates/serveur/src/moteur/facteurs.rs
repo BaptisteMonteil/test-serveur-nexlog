@@ -7,7 +7,6 @@ macro_rules! facteurs {
         #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
         pub enum Facteur { $($nom),* }
         impl Facteur {
-            pub const TOUS: &'static [Facteur] = &[$(Facteur::$nom),*];
             pub fn cle(self) -> &'static str { match self { $(Facteur::$nom => $cle),* } }
             /// Points appliqués quand la règle ne précise rien.
             pub fn points(self) -> i32 { match self { $(Facteur::$nom => $points),* } }
@@ -52,7 +51,6 @@ macro_rules! tactiques {
         pub enum Tactique { $($nom = $n),* }
         impl Tactique {
             pub const TOUTES: &'static [Tactique] = &[$(Tactique::$nom),*];
-            pub fn cle(self) -> &'static str { match self { $(Tactique::$nom => $cle),* } }
             pub fn texte(self) -> &'static str { match self { $(Tactique::$nom => $texte),* } }
             pub fn depuis_cle(s: &str) -> Option<Tactique> { match s { $($cle => Some(Tactique::$nom),)* _ => None } }
             /// Étiquette Sigma (« attack.persistence ») vers étape.

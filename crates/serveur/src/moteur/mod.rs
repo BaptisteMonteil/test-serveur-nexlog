@@ -231,13 +231,30 @@ impl Moteur {
             courrier: false,
         };
         m.recharger(nexlog_commun::maintenant_ms())?;
-        let mut r = m.base.prepare("SELECT agent, source, epoque, position FROM positions")?;
+        m.relire_positions()?;
+        Ok(m)
+    }
+
+    fn relire_positions(&mut self) -> rusqlite::Result<()> {
+        let mut r = self.base.prepare("SELECT agent, source, epoque, position FROM positions")?;
         let v: Vec<((i64, u8, String), u64)> = r
             .query_map([], |l| Ok(((l.get(0)?, l.get::<_, i64>(1)? as u8, l.get(2)?), l.get::<_, i64>(3)? as u64)))?
             .collect::<Result<_, _>>()?;
         drop(r);
-        m.positions = v.into_iter().collect();
-        Ok(m)
+        self.positions = v.into_iter().collect();
+        Ok(())
+    }
+
+    /// Après une écriture annulée (disque plein…), repart de ce que dit la base.
+    pub fn reprendre(&mut self, maintenant: i64) -> rusqlite::Result<()> {
+        self.habitudes = Habitudes::charger(&self.base)?;
+        self.relire_positions()?;
+        self.stats.clear();
+        self.attente.clear();
+        self.etats.vider();
+        self.recharger(maintenant)?;
+        self.rejouer(maintenant)?;
+        Ok(())
     }
 
     /// Relit ce que l'interface a pu changer : réglages, exceptions, statuts,
@@ -1195,14 +1212,6 @@ impl Moteur {
                 .execute(params![heure, agent, c.recus, c.utiles, c.signaux, c.ecartes, c.alertes])?;
         }
         Ok(())
-    }
-
-    pub fn connait(&self, agent: i64) -> bool {
-        self.agents.contains_key(&agent)
-    }
-
-    pub fn etat_interne(&self) -> Value {
-        json!({ "fenetres": self.etats.taille(), "habitudes": self.habitudes.taille(), "ouvertes": self.ouvertes.len(), "attente": self.attente.len() })
     }
 
     /// Retient comme normal ce qui a déclenché une alerte, après confirmation humaine.

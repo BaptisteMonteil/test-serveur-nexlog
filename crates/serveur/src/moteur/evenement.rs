@@ -42,7 +42,6 @@ macro_rules! actions {
             pub fn nom(self) -> &'static str { match self { $(Action::$nom => $texte),* } }
             pub fn famille(self) -> Famille { match self { $(Action::$nom => Famille::$famille),* } }
             pub fn depuis_nom(s: &str) -> Option<Action> { match s { $($texte => Some(Action::$nom),)* _ => None } }
-            pub fn depuis_numero(n: i64) -> Action { match n { $($n => Action::$nom,)* _ => Action::Autre } }
         }
     };
 }
@@ -313,7 +312,6 @@ mod tests {
     fn noms_d_actions_reversibles() {
         for a in Action::TOUTES {
             assert_eq!(Action::depuis_nom(a.nom()), Some(*a));
-            assert_eq!(Action::depuis_numero(*a as i64), *a);
         }
     }
 

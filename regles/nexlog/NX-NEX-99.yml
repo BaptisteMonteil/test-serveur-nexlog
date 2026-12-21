@@ -14,7 +14,7 @@ level: medium
 falsepositives: []
 nexlog:
   score: 45
-  regrouper: [message]
+  regrouper: [essai]
   silence: 1s
   fiche:
     titre: "Ceci est un test de Nexlog"

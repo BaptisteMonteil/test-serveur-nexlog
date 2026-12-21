@@ -129,10 +129,6 @@ impl Habitudes {
         Ok(Habitudes { connues })
     }
 
-    pub fn taille(&self) -> usize {
-        self.connues.len()
-    }
-
     pub fn connue(&self, h: Habitude, e: &Evenement) -> bool {
         cle(h, e).map(|(k, _)| self.connues.get(&k).map(|c| c.confirmee).unwrap_or(false)).unwrap_or(false)
     }

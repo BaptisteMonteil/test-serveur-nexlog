@@ -952,9 +952,6 @@ impl Default for Etats {
 }
 
 impl Etats {
-    pub fn taille(&self) -> usize {
-        self.fenetres.len()
-    }
     /// Oublie les fenêtres terminées. Appelé régulièrement par le moteur.
     pub fn nettoyer(&mut self, regles: &[Regle], maintenant: i64) {
         self.fenetres.retain(|(r, _), f| f.dernier + regles.get(*r as usize).map(|r| r.fenetre).unwrap_or(0) >= maintenant);
