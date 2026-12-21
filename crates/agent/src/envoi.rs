@@ -6,7 +6,7 @@
 
 use crate::etat::{Element, Marque, Positions};
 use crate::liaison::{Echec, Liaison};
-use crate::machine;
+use crate::{info, machine, souci};
 use nexlog_commun::{compresser, maintenant_ms, EtatSource, EvenementBrut, Lot, ReponseLot, Source, PROTOCOLE};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -60,7 +60,7 @@ pub fn tourner(liaison: Liaison, positions: Positions, rx: Receiver<Element>, ar
             essai += 1;
             let m = x.to_string();
             if m != derniere {
-                eprintln!("envoi impossible, nouvel essai plus tard : {m}");
+                souci!("envoi impossible, nouvel essai plus tard : {m}");
                 derniere = m;
             }
             if let Ok(machine) = arret.recv_timeout(Duration::from_millis(attente)) {
@@ -68,7 +68,7 @@ pub fn tourner(liaison: Liaison, positions: Positions, rx: Receiver<Element>, ar
             }
         }
         if essai > 0 {
-            println!("liaison rétablie après {essai} essai(s)");
+            info!("liaison rétablie après {essai} essai(s)");
         }
         if e.modifie && e.enregistre.elapsed() >= ENREGISTRER {
             e.enregistrer();
@@ -124,13 +124,13 @@ impl Envoi {
             Err(Echec::Refus(400, m)) => {
                 // Le serveur ne peut pas lire ce lot. Isoler l'événement fautif
                 // plutôt que de rester bloqué dessus pour toujours.
-                eprintln!("lot refusé par le serveur : {m}");
+                souci!("lot refusé par le serveur : {m}");
                 let tous = std::mem::take(&mut self.lot);
                 for ev in tous {
                     self.lot = vec![ev];
                     match self.envoyer(None) {
                         Ok(_) => {}
-                        Err(Echec::Refus(400, m)) => eprintln!("événement abandonné : {m}"),
+                        Err(Echec::Refus(400, m)) => souci!("événement abandonné : {m}"),
                         Err(x) => return Err(x),
                     }
                 }
@@ -145,8 +145,8 @@ impl Envoi {
         }
         if r.renouveler {
             match self.liaison.renouveler() {
-                Ok(()) => println!("certificat renouvelé"),
-                Err(m) => eprintln!("renouvellement du certificat remis à plus tard : {m}"),
+                Ok(()) => info!("certificat renouvelé"),
+                Err(m) => souci!("renouvellement du certificat remis à plus tard : {m}"),
             }
         }
         Ok(())
@@ -162,7 +162,7 @@ impl Envoi {
     fn enregistrer(&mut self) {
         match self.positions.enregistrer() {
             Ok(()) => self.modifie = false,
-            Err(x) => eprintln!("position non enregistrée : {x}"),
+            Err(x) => souci!("position non enregistrée : {x}"),
         }
         self.enregistre = Instant::now();
     }

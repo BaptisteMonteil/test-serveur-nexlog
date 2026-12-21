@@ -24,24 +24,6 @@ fn entonnoir(c: &Connection, de: i64, a: i64) -> rusqlite::Result<Value> {
         })
 }
 
-/// Espace libre et total du disque des données, en octets.
-pub fn disque(chemin: &std::path::Path) -> Option<(u64, u64)> {
-    use std::os::unix::ffi::OsStrExt;
-    let c = std::ffi::CString::new(chemin.as_os_str().as_bytes()).ok()?;
-    // SAFETY : `s` est initialisée par statvfs, dont on vérifie le retour.
-    unsafe {
-        let mut s: libc::statvfs = std::mem::zeroed();
-        (libc::statvfs(c.as_ptr(), &mut s) == 0).then(|| (s.f_bavail as u64 * s.f_frsize as u64, s.f_blocks as u64 * s.f_frsize as u64))
-    }
-}
-
-pub fn memoire_ko() -> u64 {
-    std::fs::read_to_string("/proc/self/status")
-        .ok()
-        .and_then(|t| t.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
-        .unwrap_or(0)
-}
-
 pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
     let e2 = e.clone();
     e.base(move |c| {
@@ -89,7 +71,7 @@ pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
         let apprentissage = lire_reglage(c, "apprentissage_jours").and_then(|v| v.parse::<i64>().ok()).unwrap_or(7) * JOUR;
         let fin_apprentissage = plus_recente + apprentissage;
         let base_octets = std::fs::metadata(e2.config.base()).map(|m| m.len()).unwrap_or(0);
-        let (libre, total) = disque(&e2.config.donnees).unwrap_or((0, 0));
+        let (libre, total) = crate::systeme::disque(&e2.config.donnees).unwrap_or((0, 0));
         let courriel_ok = !lire_reglage(c, "smtp_serveur").unwrap_or_default().is_empty();
         let intervention: Option<(String, i64)> = c
             .query_row("SELECT motif,expire FROM exceptions WHERE genre='intervention' AND expire>?1 ORDER BY expire DESC LIMIT 1", [t], |l| Ok((l.get(0)?, l.get(1)?)))
@@ -102,7 +84,7 @@ pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
             "apprentissage": if plus_recente > 0 && fin_apprentissage > t { json!(fin_apprentissage) } else { Value::Null },
             "intervention": intervention.map(|(m, x)| json!({ "motif": m, "expire": x })),
             "systeme": {
-                "memoire_ko": memoire_ko(), "base_octets": base_octets, "disque_libre": libre, "disque_total": total, "courriel": courriel_ok,
+                "memoire_ko": crate::systeme::memoire_ko(), "base_octets": base_octets, "disque_libre": libre, "disque_total": total, "courriel": courriel_ok,
                 "erreurs_courriel": n("SELECT COUNT(*) FROM courriels WHERE envoye IS NULL AND essais>=3")?,
             },
         })))

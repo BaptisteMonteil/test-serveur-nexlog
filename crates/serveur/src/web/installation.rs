@@ -36,7 +36,7 @@ fn sans_port(hote: &str) -> &str {
 
 fn adresse_web(e: &Etat, hote: &str) -> String {
     let h = if hote.is_empty() {
-        crate::config::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(|| "localhost".into())
+        crate::systeme::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(|| "localhost".into())
     } else {
         sans_port(hote).to_string()
     };
@@ -69,7 +69,9 @@ fn script(e: &Etat, h: &HeaderMap, nom: &str) -> Response {
     let web = adresse_web(e, hote);
     let agents = format!("{}:{}", web.trim_start_matches("https://").trim_end_matches(&format!(":{}", e.config.port_web())), e.config.port_agents());
     let Ok((cle, cert)) = empreintes(e) else { return Echec::interne().into_response() };
-    let t = String::from_utf8_lossy(&t)
+    // Windows PowerShell ne reconnaît l'UTF-8 qu'à cette marque de début de fichier.
+    let marque = if nom.ends_with(".ps1") { "\u{feff}" } else { "" };
+    let t = format!("{marque}{}", String::from_utf8_lossy(&t))
         .replace("@WEB@", &web)
         .replace("@AGENTS@", &agents)
         .replace("@AUTORITE@", &e.pki.empreinte)
@@ -84,6 +86,13 @@ pub async fn linux(State(e): State<Arc<Etat>>, h: HeaderMap) -> Response {
 }
 pub async fn windows(State(e): State<Arc<Etat>>, h: HeaderMap) -> Response {
     script(&e, &h, "installation/agent-windows.ps1")
+}
+
+pub async fn unite() -> Response {
+    match super::fichier_integre("installation/nexlog-agent.service") {
+        Some(t) => ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], t).into_response(),
+        None => Echec::absent().into_response(),
+    }
 }
 
 pub async fn paquet(State(e): State<Arc<Etat>>, Path(nom): Path<String>) -> Response {

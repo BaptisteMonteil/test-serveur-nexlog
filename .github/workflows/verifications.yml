@@ -1,0 +1,58 @@
+name: Vérifications
+on:
+  push:
+    branches: [main, ci-windows]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verifications-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: linux-${{ hashFiles('Cargo.lock') }}
+      - run: rustup update stable --no-self-update && rustup default stable
+      - name: Tests
+        run: cargo test --locked --profile essai
+      - name: Règles
+        run: cargo run --locked --profile essai -p nexlog-serveur -- regles regles
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}
+      - run: rustup update stable --no-self-update; rustup default stable
+      - name: Tests de l'agent
+        run: cargo test --locked --profile essai -p nexlog-agent -p nexlog-commun
+      - name: Construction
+        run: cargo build --locked --profile essai -p nexlog-agent -p nexlog-serveur
+      - name: Essai complet
+        shell: powershell
+        run: ./outils/ci/essai-windows.ps1 -Serveur target/essai/nexlog-serveur.exe -Agent target/essai/nexlog-agent.exe
+      - name: Conserver les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: essai-windows
+          path: resultats
+          retention-days: 7

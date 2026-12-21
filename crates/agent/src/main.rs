@@ -5,12 +5,14 @@
 mod config;
 mod envoi;
 mod etat;
+#[cfg_attr(unix, allow(dead_code))]
 mod filtre;
 mod integrite;
 mod liaison;
 #[cfg(unix)]
 mod linux;
 mod machine;
+mod trace;
 #[cfg(windows)]
 mod windows;
 #[cfg_attr(unix, allow(dead_code))]
@@ -37,7 +39,7 @@ Utilisation : nexlog-agent COMMANDE
 ";
 
 /// Événements en attente d'envoi. Au-delà, les lectures patientent.
-const FILE: usize = 1500;
+pub const FILE: usize = 1500;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -52,6 +54,8 @@ fn main() -> ExitCode {
         "apercu" => apercu(),
         #[cfg(windows)]
         "service" => windows::service::lancer(),
+        #[cfg(windows)]
+        "droits" => windows::droits::accorder(args.get(1).map(|a| a == "accorder").unwrap_or(false)),
         "version" | "--version" | "-V" => {
             println!("nexlog-agent {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -114,13 +118,13 @@ fn lire_sources(c: &Config, positions: &Positions, tx: &SyncSender<Element>) -> 
                             // fichiers habituels à la place.
                             let habituels: Vec<_> = linux::fichiers::HABITUELS.iter().map(std::path::PathBuf::from).filter(|p| linux::fichiers::existe(p)).collect();
                             if essais == 0 && !habituels.is_empty() && p.journal.is_empty() {
-                                eprintln!("journal système indisponible ({e}) : lecture de {habituels:?}");
+                                souci!("journal système indisponible ({e}) : lecture de {habituels:?}");
                                 let _ = t.send(Element::Source(nexlog_commun::EtatSource { nom: "Journal système".into(), ok: false, detail: format!("{e} ; fichiers lus à la place") }));
                                 linux::fichiers::tourner(habituels.into_iter().map(|p| (p, false)).collect(), &p, &t);
                                 return;
                             }
                             essais += 1;
-                            eprintln!("journal système : {e}");
+                            souci!("journal système : {e}");
                             if t.send(Element::Source(nexlog_commun::EtatSource { nom: "Journal système".into(), ok: false, detail: e })).is_err() {
                                 return;
                             }
@@ -158,8 +162,14 @@ pub fn surveiller(tx: SyncSender<Element>, rx: Receiver<Element>, arret: Receive
     let c = config::charger()?;
     let positions = Positions::charger();
     let l = Liaison::ouvrir(&c.serveur)?;
+    #[cfg(windows)]
+    {
+        let ok = windows::droits::reduire();
+        let detail = if ok { String::new() } else { "non lisibles : une stratégie de sécurité a retiré ce droit au service".into() };
+        let _ = tx.send(Element::Source(nexlog_commun::EtatSource { nom: "Profils des utilisateurs".into(), ok, detail }));
+    }
     lire_sources(&c, &positions, &tx)?;
-    println!("nexlog-agent {} : surveillance de {}, serveur {}", env!("CARGO_PKG_VERSION"), machine::decrire(0).nom, c.serveur);
+    info!("nexlog-agent {} : surveillance de {}, serveur {}", env!("CARGO_PKG_VERSION"), machine::decrire(0).nom, c.serveur);
     envoi::tourner(l, positions, rx, arret)
 }
 

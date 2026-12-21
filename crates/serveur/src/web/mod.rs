@@ -67,6 +67,7 @@ pub fn routes(etat: Arc<Etat>) -> Router {
         .route("/r/{jeton}", get(reponse::page).post(reponse::repondre))
         .route("/installation/agent-linux.sh", get(installation::linux))
         .route("/installation/agent-windows.ps1", get(installation::windows))
+        .route("/installation/nexlog-agent.service", get(installation::unite))
         .route("/installation/paquets/{nom}", get(installation::paquet))
         .route("/autorite.pem", get(installation::autorite))
         .fallback(fichier)

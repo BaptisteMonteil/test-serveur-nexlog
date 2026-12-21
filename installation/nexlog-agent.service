@@ -1,0 +1,50 @@
+[Unit]
+Description=Agent de surveillance Nexlog
+Documentation=https://github.com/BaptisteMonteil/test-serveur-nexlog
+Wants=network-online.target
+After=network-online.target systemd-journald.service dbus.service
+
+[Service]
+ExecStart=/usr/local/bin/nexlog-agent demarrer
+User=nexlog-agent
+Group=nexlog-agent
+SupplementaryGroups=systemd-journal adm
+StateDirectory=nexlog-agent
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+# Une seule capacité : lire les fichiers protégés (contrôle d'intégrité).
+# L'agent ne peut rien écrire en dehors de son propre dossier.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# Garde-fous : l'agent ne doit jamais gêner la machine.
+Nice=10
+MemoryMax=96M
+CPUQuota=25%
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

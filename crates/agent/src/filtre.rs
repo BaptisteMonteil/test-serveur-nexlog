@@ -240,6 +240,7 @@ impl Filtre {
     }
 
     /// Linux : écarte les lignes sans intérêt des programmes suivis.
+    #[cfg_attr(windows, allow(dead_code))]
     pub fn linux(&mut self, programme: &str, message: &str) -> bool {
         let p = programme.trim_end_matches(']');
         let m = message.trim_start();

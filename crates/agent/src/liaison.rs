@@ -48,7 +48,7 @@ pub struct Liaison {
 }
 
 fn passager(e: impl std::fmt::Display) -> Echec {
-    Echec::Passager(e.to_string())
+    Echec::Passager(e.to_string().replace("unexpected error: ", ""))
 }
 
 /// Pendant l'enrôlement, l'agent ne connaît que l'empreinte de l'autorité,

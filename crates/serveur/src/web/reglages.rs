@@ -149,7 +149,7 @@ pub fn nombre(c: &Connection, cle: &str) -> i64 {
 
 pub async fn lire(State(e): State<Arc<Etat>>, u: Utilisateur) -> Rep {
     u.technicien()?;
-    let noms: Vec<String> = crate::config::adresses_locales().iter().take(2).map(|a| a.to_string()).collect();
+    let noms: Vec<String> = crate::systeme::adresses_locales().iter().take(2).map(|a| a.to_string()).collect();
     let empreinte = e.pki.empreinte.clone();
     e.base(move |c| {
         let mut m = serde_json::Map::new();

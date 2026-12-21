@@ -12,6 +12,7 @@ mod horloge;
 mod moteur;
 mod pki;
 mod reseau;
+mod systeme;
 mod traduction;
 mod web;
 
@@ -19,7 +20,7 @@ use base::Usage;
 use config::Config;
 use etat::{Etat, Message};
 use nexlog_commun::maintenant_ms;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc::sync_channel;
 use std::sync::Arc;
@@ -40,8 +41,7 @@ Utilisation : nexlog-serveur [--config FICHIER] COMMANDE
 ";
 
 fn main() -> ExitCode {
-    // Fichiers créés lisibles par le seul compte du service.
-    unsafe { libc::umask(0o077) };
+    systeme::fichiers_prives();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut chemin = PathBuf::from("/etc/nexlog/serveur.toml");
     if let Some(i) = args.iter().position(|a| a == "--config") {
@@ -59,6 +59,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    systeme::prendre_identite(&config.donnees);
     let r = match args.first().map(|s| s.as_str()).unwrap_or("demarrer") {
         "demarrer" => demarrer(config),
         "code" => afficher_code(&config),
@@ -113,7 +114,7 @@ fn preparer_code(config: &Config, c: &rusqlite::Connection) -> Result<Option<Str
 }
 
 fn adresse_console(config: &Config) -> String {
-    let h = config::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(|| "localhost".into());
+    let h = systeme::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(|| "localhost".into());
     match config.port_web() {
         443 => format!("https://{h}"),
         p => format!("https://{h}:{p}"),
@@ -252,8 +253,8 @@ fn demarrer(config: Config) -> Result<(), String> {
             adresse_console(&config),
             config.port_agents()
         );
-        pret();
-        attendre_arret().await;
+        systeme::pret();
+        systeme::attendre_arret().await;
         println!("Arrêt demandé, enregistrement en cours");
         let (t, r) = tokio::sync::oneshot::channel();
         let e = etat.clone();
@@ -267,29 +268,4 @@ fn demarrer(config: Config) -> Result<(), String> {
         let _ = moteur.join();
     }
     r
-}
-
-async fn attendre_arret() {
-    use tokio::signal::unix::{signal, SignalKind};
-    let (Ok(mut t), Ok(mut i)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) else {
-        std::future::pending::<()>().await;
-        return;
-    };
-    tokio::select! { _ = t.recv() => {}, _ = i.recv() => {} }
-}
-
-/// Prévient systemd que le service est prêt (Type=notify).
-fn pret() {
-    if let Ok(s) = std::env::var("NOTIFY_SOCKET") {
-        if let Ok(f) = std::os::unix::net::UnixDatagram::unbound() {
-            if let Some(nom) = s.strip_prefix('@') {
-                use std::os::linux::net::SocketAddrExt;
-                if let Ok(a) = std::os::unix::net::SocketAddr::from_abstract_name(nom) {
-                    let _ = f.send_to_addr(b"READY=1", &a);
-                }
-            } else {
-                let _ = f.send_to(b"READY=1", Path::new(&s));
-            }
-        }
-    }
 }

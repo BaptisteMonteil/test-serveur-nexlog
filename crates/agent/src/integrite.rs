@@ -214,31 +214,49 @@ impl Integrite {
         sortie
     }
 
-    /// Programmes lancés au démarrage de Windows : (nom, commande, emplacement).
+    /// Programmes lancés au démarrage de Windows. La référence est établie endroit
+    /// par endroit : le profil d'une personne n'est visible que lorsqu'elle est
+    /// connectée, et ce qu'il contient déjà n'est pas une nouveauté.
     #[cfg_attr(not(windows), allow(dead_code))]
-    pub fn demarrages(&mut self, liste: Vec<(String, String, String)>) -> Vec<Element> {
-        let premier = !self.references.contains_key("~demarrages");
+    pub fn demarrages(&mut self, lieux: Vec<Lieu>) -> Vec<Element> {
         let mut sortie = vec![];
-        for (nom, commande, lieu) in liste {
-            let cle = format!("run:{lieu}:{nom}");
-            let v = hache_court(commande.as_bytes());
-            if self.references.get(&cle) == Some(&v) {
-                continue;
+        for l in lieux {
+            let repere = format!("~lieu:{}", l.cle);
+            let premier = !self.references.contains_key(&repere);
+            for d in l.entrees {
+                let cle = format!("run:{}:{}", d.emplacement, d.nom);
+                let v = hache_court(d.commande.as_bytes());
+                if self.references.get(&cle) == Some(&v) {
+                    continue;
+                }
+                self.references.insert(cle.clone(), v.clone());
+                let m = Marque::Reference(cle, Some(v));
+                if premier {
+                    sortie.push(Element::Avance(m));
+                } else {
+                    deposer(&mut sortie, vec![evenement("demarrage_auto", &d.emplacement).champ("nom", d.nom).champ("commande", d.commande)], m);
+                }
             }
-            self.references.insert(cle.clone(), v.clone());
-            let m = Marque::Reference(cle, Some(v));
             if premier {
-                sortie.push(Element::Avance(m));
-            } else {
-                deposer(&mut sortie, vec![evenement("demarrage_auto", &lieu).champ("nom", nom).champ("commande", commande)], m);
+                self.references.insert(repere.clone(), "1".into());
+                sortie.push(Element::Avance(Marque::Reference(repere, Some("1".into()))));
             }
-        }
-        if premier {
-            self.references.insert("~demarrages".into(), "1".into());
-            sortie.push(Element::Avance(Marque::Reference("~demarrages".into(), Some("1".into()))));
         }
         sortie
     }
+}
+
+/// Un endroit où des programmes s'inscrivent pour démarrer avec Windows.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct Lieu {
+    pub cle: String,
+    pub entrees: Vec<Demarrage>,
+}
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct Demarrage {
+    pub nom: String,
+    pub commande: String,
+    pub emplacement: String,
 }
 
 fn developper_prefixe(motif: &str, chemin: &str) -> bool {
@@ -354,9 +372,12 @@ mod tests {
     #[test]
     fn programmes_au_demarrage() {
         let mut i = Integrite::nouveau(&Positions::default());
-        let l = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string(), "HKLM".to_string())).collect::<Vec<_>>();
-        assert!(evts(&i.demarrages(l(&[("OneDrive", "a.exe")]))).is_empty());
-        assert_eq!(evts(&i.demarrages(l(&[("OneDrive", "a.exe"), ("xx", "powershell -w hidden")]))).len(), 1);
-        assert!(i.demarrages(l(&[("OneDrive", "a.exe"), ("xx", "powershell -w hidden")])).is_empty());
+        let l = |cle: &str, v: &[(&str, &str)]| Lieu { cle: cle.into(), entrees: v.iter().map(|(a, b)| Demarrage { nom: a.to_string(), commande: b.to_string(), emplacement: cle.into() }).collect() };
+        assert!(evts(&i.demarrages(vec![l("HKLM", &[("OneDrive", "a.exe")])])).is_empty());
+        assert_eq!(evts(&i.demarrages(vec![l("HKLM", &[("OneDrive", "a.exe"), ("xx", "powershell -w hidden")])])).len(), 1);
+        assert!(i.demarrages(vec![l("HKLM", &[("OneDrive", "a.exe"), ("xx", "powershell -w hidden")])]).is_empty());
+        // Une personne se connecte pour la première fois : son profil sert de référence.
+        assert!(evts(&i.demarrages(vec![l("lea", &[("Teams", "t.exe")]), l("vide", &[])])).is_empty());
+        assert_eq!(evts(&i.demarrages(vec![l("lea", &[("Teams", "t.exe")]), l("vide", &[("yy", "wscript x.js")])])).len(), 1);
     }
 }

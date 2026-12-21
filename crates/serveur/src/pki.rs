@@ -1,7 +1,8 @@
 //! L'autorité de certification de Nexlog. Chaque installation a la sienne :
 //! elle signe le certificat du serveur et celui de chaque agent (TLS mutuel).
 
-use crate::config::{adresses_locales, nom_machine, Config};
+use crate::config::Config;
+use crate::systeme::{adresses_locales, nom_machine};
 use nexlog_commun::{hexa, maintenant_ms, sha256, NOM_TLS};
 use rcgen::{
     BasicConstraints, CertificateParams, CertificateSigningRequestParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
@@ -31,8 +32,7 @@ fn date(ms: i64) -> time::OffsetDateTime {
 
 /// Écrit un secret lisible par le seul compte du serveur.
 pub fn ecrire_prive(chemin: &Path, contenu: &[u8]) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new().create(true).write(true).truncate(true).mode(0o600).open(chemin)?;
+    let mut f = crate::systeme::creer_prive(chemin)?;
     f.write_all(contenu)?;
     f.sync_all()
 }

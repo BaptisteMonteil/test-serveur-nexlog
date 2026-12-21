@@ -155,7 +155,7 @@ fn adresse_console(c: &Connection, e: &Etat) -> String {
         let a = a.trim_end_matches('/').to_string();
         return if a.starts_with("http") { a } else { format!("https://{a}") };
     }
-    let h = crate::config::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(crate::config::nom_machine);
+    let h = crate::systeme::adresses_locales().first().map(|a| a.to_string()).unwrap_or_else(crate::systeme::nom_machine);
     match e.config.port_web() {
         443 => format!("https://{h}"),
         p => format!("https://{h}:{p}"),
