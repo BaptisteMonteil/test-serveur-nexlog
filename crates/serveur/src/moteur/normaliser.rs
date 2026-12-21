@@ -293,22 +293,21 @@ fn comptes_linux<'a>(e: &mut Evenement<'a>, m: &Texte<'a>, t: &str) {
 }
 
 fn systemd(e: &mut Evenement, t: &str) {
-    let unite = e.prendre("UNIT");
-    let unite = if unite.is_empty() {
-        // « Stopped ufw.service - Uncomplicated firewall. »
-        match t.split(' ').find(|p| p.ends_with(".service")) {
-            Some(u) => Cow::Owned(u.to_string()),
+    // « Stopped ufw.service - Uncomplicated firewall. » ; les anciennes versions ne
+    // nomment pas le service, l'agent l'ajoute alors devant : « ufw.service: Stopped … ».
+    let (unite, t) = match t.split_once(": ") {
+        Some((u, r)) if u.ends_with(".service") && !u.contains(' ') => (u.to_string(), r),
+        _ => match t.split(' ').find(|p| p.ends_with(".service")) {
+            Some(u) => (u.to_string(), t),
             None => return,
-        }
-    } else {
-        unite
+        },
     };
     let nom = unite.trim_end_matches(".service");
     if matches!(nom, "apt-daily-upgrade" | "apt-daily" | "dnf-automatic" | "dnf-automatic-install" | "packagekit" | "unattended-upgrades") {
         e.action = Action::MajSysteme;
         return;
     }
-    e.action = if t.starts_with("Stopped ") || t.contains(": Deactivated successfully") {
+    e.action = if t.starts_with("Stopped ") {
         Action::ServiceArrete
     } else if t.starts_with("Started ") || t.starts_with("Finished ") {
         Action::ServiceDemarre

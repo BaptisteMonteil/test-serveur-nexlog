@@ -6,3 +6,24 @@ license.workspace = true
 
 [dependencies]
 nexlog-commun.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+rustls.workspace = true
+rcgen.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_NetManagement",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_System_EventLog",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_Services",
+  "Win32_System_Threading",
+] }
