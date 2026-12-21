@@ -1,0 +1,37 @@
+title: Échec du nettoyage par l'antivirus
+id: NX-PRO-11
+status: stable
+description: L'antivirus indique qu'il n'a pas réussi à supprimer une menace.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1204]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: antivirus_echec
+  condition: echec
+level: high
+falsepositives:
+  - Fichier déjà supprimé ou situé sur un support retiré
+nexlog:
+  score: 78
+  facteurs: {menace_mineure: -28, serveur: 6}
+  regrouper: [machine, menace]
+  silence: 6h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "L'antivirus n'arrive pas à supprimer un virus sur {machine}"
+    question: "Une clé USB ou un disque externe est-il branché sur {machine} ?"
+    passe: "L'antivirus a trouvé un fichier dangereux sur {machine} ({menace}) mais n'a pas réussi à le supprimer."
+    pourquoi: "Le fichier est peut-être toujours actif. Il peut voler des informations ou se propager aux autres ordinateurs."
+    gestes:
+      - "Débranchez {machine} du réseau, sans l'éteindre."
+      - "Retirez les clés USB et mettez-les de côté pour votre prestataire."
+      - "N'utilisez plus cette machine en attendant."
+    expert: "Immédiatement."
+  technique:
+    resume: "Defender 1118/1119/1008, ou 1117 avec un code d'erreur."
+    verifications:
+      - "Fichier : {fichier}"
+      - "Get-MpThreatDetection | Sort InitialDetectionTime -Descending | Select -First 5"
+      - "Analyse hors ligne : Start-MpWDOScan"

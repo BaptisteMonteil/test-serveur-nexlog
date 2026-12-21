@@ -1,0 +1,36 @@
+title: Nouveau programme au démarrage
+id: NX-PRG-09
+status: stable
+description: Un programme jamais vu se lancera à chaque démarrage. Information, utile à la corrélation.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1547.001]
+logsource: {product: nexlog}
+detection:
+  demarrage:
+    action: demarrage_auto
+  condition: demarrage
+level: low
+falsepositives:
+  - Teams, OneDrive, pilote d'imprimante, etc.
+nexlog:
+  score: 21
+  habitude: demarrage
+  nouveau_seulement: true
+  facteurs: {logiciel_installe: -10}
+  regrouper: [machine, service]
+  silence: 24h
+  iso27001: ["8.16", "8.19"]
+  fiche:
+    titre: "« {service} » se lancera au démarrage de {machine}"
+    question: "Un logiciel a-t-il été installé sur {machine} ?"
+    passe: "« {service} » a été ajouté aux programmes qui se lancent avec {machine}."
+    pourquoi: "La plupart des logiciels font cela à l'installation. Nexlog le note au cas où d'autres événements s'y ajouteraient."
+    gestes:
+      - "Rien à faire si vous connaissez ce logiciel."
+      - "Sinon, parlez-en à votre prestataire."
+    expert: "Si ce logiciel vous est inconnu."
+  technique:
+    resume: "Nouvelle entrée de démarrage automatique."
+    verifications:
+      - "Commande : {commande}"

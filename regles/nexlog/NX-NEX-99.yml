@@ -1,0 +1,30 @@
+title: Test de l'installation
+id: NX-NEX-99
+status: stable
+description: Alerte fictive, déclenchée par le bouton « Tester mon installation ».
+author: Équipe Nexlog
+date: 2026-12-22
+tags: []
+logsource: {product: nexlog}
+detection:
+  test:
+    action: test_installation
+  condition: test
+level: medium
+falsepositives: []
+nexlog:
+  score: 45
+  regrouper: [message]
+  silence: 1s
+  fiche:
+    titre: "Ceci est un test de Nexlog"
+    question: "Avez-vous bien reçu ce message de test ?"
+    passe: "Quelqu'un a appuyé sur « Tester mon installation » dans la console Nexlog. Tout fonctionne."
+    pourquoi: "Ce test vérifie toute la chaîne : détection, rédaction du message et envoi de l'e-mail."
+    gestes:
+      - "Répondez « Oui, c'est nous »."
+      - "Vérifiez que votre réponse apparaît dans la console."
+    expert: "Uniquement si ce message n'est pas arrivé."
+  technique:
+    resume: "Alerte de test, sans événement réel."
+    verifications: []

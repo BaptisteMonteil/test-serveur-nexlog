@@ -1,0 +1,36 @@
+title: Machine muette
+id: NX-PRO-09
+status: stable
+description: Un serveur ne donne plus de nouvelles, ou un poste se tait alors qu'une alerte le concerne.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.001]
+logsource: {product: nexlog}
+detection:
+  muet:
+    action: agent_muet
+  condition: muet
+level: medium
+falsepositives:
+  - Coupure de courant ou de réseau
+nexlog:
+  score: 47
+  facteurs: {hors_horaires: 6, machine_importante: 6}
+  regrouper: [machine]
+  silence: 12h
+  iso27001: ["8.15", "8.16"]
+  fiche:
+    titre: "{machine} ne répond plus"
+    question: "{machine} a-t-elle été éteinte ou débranchée volontairement ?"
+    passe: "Nexlog ne reçoit plus rien de {machine} ({motif}). Elle ne s'est pas éteinte normalement."
+    pourquoi: "C'est souvent une coupure de courant ou de réseau. Mais couper une machine de sa surveillance est aussi un moyen d'agir sans être vu."
+    gestes:
+      - "Vérifiez que la machine est allumée et son câble réseau branché."
+      - "Vérifiez que les autres machines ont bien accès au réseau."
+      - "Si tout semble normal, prévenez votre prestataire."
+    expert: "Si la machine est allumée et connectée, mais toujours muette."
+  technique:
+    resume: "Aucun battement de cœur de l'agent au-delà du délai réglé, sans annonce d'extinction."
+    verifications:
+      - "Tester l'accès au serveur Nexlog depuis la machine (port agents, 8443 par défaut)."
+      - "État du service de l'agent et ses derniers messages."

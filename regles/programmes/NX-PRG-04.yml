@@ -1,0 +1,38 @@
+title: Nouvelle tâche automatique
+id: NX-PRG-04
+status: stable
+description: Une tâche planifiée jamais vue vient d'être créée. Information, utile à la corrélation.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1053]
+logsource: {product: nexlog}
+detection:
+  tache:
+    action: tache_creee
+  systeme:
+    service|startswith: ['\Microsoft\Windows\', '\Microsoft\Office\', '\MicrosoftEdgeUpdate', '\GoogleUpdate']
+  condition: tache and not systeme
+level: low
+falsepositives:
+  - Installation d'un logiciel
+nexlog:
+  score: 21
+  habitude: tache
+  nouveau_seulement: true
+  facteurs: {logiciel_installe: -10, mise_a_jour: -10, hors_horaires: 6}
+  regrouper: [machine, service]
+  silence: 24h
+  iso27001: ["8.16", "8.19"]
+  fiche:
+    titre: "Une nouvelle tâche automatique existe sur {machine}"
+    question: "Un logiciel a-t-il été installé ou réglé sur {machine} ?"
+    passe: "La tâche « {service} » a été créée sur {machine}[[ par « {compte} »]]."
+    pourquoi: "Beaucoup de logiciels créent une tâche pour se mettre à jour. Nexlog le note au cas où d'autres événements s'y ajouteraient."
+    gestes:
+      - "Rien à faire si un logiciel vient d'être installé."
+      - "Sinon, parlez-en à votre prestataire."
+    expert: "Si vous ne reconnaissez pas cette tâche."
+  technique:
+    resume: "Tâche planifiée ou crontab absente des habitudes."
+    verifications:
+      - "Commande : {commande}"

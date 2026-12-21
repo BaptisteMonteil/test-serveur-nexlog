@@ -1,0 +1,49 @@
+title: Connexion réussie après de nombreux échecs
+id: NX-CON-03
+status: stable
+description: Au moins 5 échecs puis une connexion réussie sur le même compte en 15 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.initial_access, attack.t1110, attack.t1078]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: connexion_echec
+  succes:
+    action: connexion_ok
+  condition: echec or succes
+correlation:
+  type: temporal_ordered
+  group-by: [machine, compte]
+  timespan: 15m
+  steps:
+    - {selection: echec, gte: 5}
+    - {selection: succes}
+level: high
+falsepositives:
+  - Personne qui retrouve son mot de passe après plusieurs essais
+nexlog:
+  score: 62
+  tactique: acces
+  habitude: connexion
+  facteurs: {habituel: -36, connexion_locale: -30, ip_externe: 22, compte_admin: 8, hors_horaires: 8, volume: 12}
+  regrouper: [machine, compte]
+  silence: 6h
+  iso27001: ["5.17", "8.5", "8.16"]
+  fiche:
+    titre: "Un mot de passe a peut-être été deviné sur {machine}"
+    question: "Est-ce bien {compte} qui s'est connecté à {machine} le {date} ?"
+    passe: "Après {nombre} mots de passe incorrects, une connexion au compte « {compte} » a réussi sur {machine}[[ depuis {origine}]]."
+    pourquoi: "Quand une connexion réussit juste après une série d'erreurs, il est possible que quelqu'un ait trouvé le mot de passe. Cette personne aurait alors accès à tout ce que voit ce compte."
+    gestes:
+      - "Appelez la personne qui utilise ce compte et demandez-lui si c'était elle."
+      - "Si ce n'était pas elle, changez tout de suite le mot de passe du compte, depuis un autre ordinateur."
+      - "Débranchez {machine} du réseau, sans l'éteindre."
+    expert: "Immédiatement si la personne n'était pas à l'origine de la connexion."
+  technique:
+    resume: "Séquence échecs → succès sur le même compte : force brute probablement aboutie."
+    verifications:
+      - "Comparer l'adresse de la connexion réussie avec les adresses habituelles du compte."
+      - "Fermer la session en cours et réinitialiser le mot de passe ; révoquer les jetons et sessions persistantes."
+      - "Relever tout ce que le compte a fait depuis (page Journaux, filtre par compte)."
+      - "Vérifier la création de comptes, de services ou de tâches planifiées après la connexion."

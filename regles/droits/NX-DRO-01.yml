@@ -1,0 +1,45 @@
+title: Échecs répétés pour obtenir les droits d'administrateur
+id: NX-DRO-01
+status: stable
+description: Au moins 3 mots de passe incorrects avec sudo ou su en 5 minutes, sans réussite dans les 2 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.privilege_escalation, attack.t1548.003]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: elevation_echec
+  condition: echec
+correlation:
+  type: event_count
+  group-by: [machine, compte]
+  timespan: 5m
+  condition: {gte: 3}
+level: medium
+falsepositives:
+  - Faute de frappe répétée
+nexlog:
+  score: 43
+  habitude: elevation
+  facteurs: {habituel: -20, hors_horaires: 12, volume: 10}
+  annulation:
+    action: elevation_ok
+    delai: 2m
+    meme: [machine, compte]
+    texte: "La personne a ensuite saisi le bon mot de passe."
+  regrouper: [machine, compte]
+  silence: 1h
+  iso27001: ["8.2", "8.16"]
+  fiche:
+    titre: "« {compte} » n'arrive pas à devenir administrateur de {machine}"
+    question: "« {compte} » avait-il une raison d'administrer {machine} ?"
+    passe: "Le compte « {compte} » a essayé {nombre} fois d'obtenir les droits d'administrateur sur {machine}, avec un mauvais mot de passe."
+    pourquoi: "C'est peut-être une erreur de frappe. Mais quelqu'un qui utilise la session d'un autre ne connaît pas son mot de passe, et ferait la même chose."
+    gestes:
+      - "Demandez à la personne si c'était elle."
+      - "Si ce n'est pas elle, changez son mot de passe."
+    expert: "Si la personne n'était pas devant la machine."
+  technique:
+    resume: "Échecs sudo/su répétés pour un même compte."
+    verifications:
+      - "Vérifier l'origine de la session (last, who) et la commande demandée."

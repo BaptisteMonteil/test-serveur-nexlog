@@ -1,0 +1,45 @@
+title: Compte créé puis supprimé peu après
+id: NX-CPT-06
+status: stable
+description: Un compte apparaît et disparaît en moins de 4 heures.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1136, attack.t1070]
+logsource: {product: nexlog}
+detection:
+  creation:
+    action: compte_cree
+  suppression:
+    action: compte_supprime
+  condition: creation or suppression
+correlation:
+  type: temporal_ordered
+  group-by: [machine, cible]
+  timespan: 4h
+  steps:
+    - {selection: creation}
+    - {selection: suppression}
+level: medium
+falsepositives:
+  - Compte de test d'un administrateur
+nexlog:
+  score: 56
+  tactique: dissimulation
+  facteurs: {admin_habituel: -16, hors_horaires: 14}
+  regrouper: [machine, cible]
+  silence: 4h
+  iso27001: ["5.16", "8.16"]
+  fiche:
+    titre: "Un compte est apparu puis a disparu sur {machine}"
+    question: "Votre prestataire a-t-il créé puis supprimé le compte « {cible} » pour un test ?"
+    passe: "Le compte « {cible} » a été créé sur {machine}, puis supprimé {duree} plus tard."
+    pourquoi: "Un compte qui ne vit que quelques minutes sert parfois à agir sans laisser de trace. Ce peut aussi être un simple essai de votre prestataire."
+    gestes:
+      - "Demandez à votre prestataire s'il a fait un essai."
+      - "Si ce n'est pas lui, transmettez-lui cette alerte sans attendre."
+    expert: "Aujourd'hui si personne n'explique ce compte."
+  technique:
+    resume: "Séquence création → suppression du même compte."
+    verifications:
+      - "Lister les actions effectuées par ce compte entre les deux événements."
+      - "Rechercher un ajout à un groupe à privilèges dans l'intervalle."

@@ -1,0 +1,43 @@
+title: Antivirus désactivé
+id: NX-PRO-02
+status: stable
+description: La protection en temps réel de Microsoft Defender est coupée et n'est pas revenue en 5 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.001]
+logsource: {product: nexlog}
+detection:
+  arret:
+    action: antivirus_desactive
+  condition: arret
+level: high
+falsepositives:
+  - Installation d'un autre antivirus, qui remplace Defender
+  - Mise à jour de Defender (coupure de quelques secondes)
+nexlog:
+  score: 61
+  facteurs: {hors_horaires: 12, serveur: 5, mise_a_jour: -20, logiciel_installe: -15}
+  annulation:
+    action: antivirus_active
+    delai: 5m
+    meme: [machine]
+    texte: "L'antivirus s'est réactivé tout seul en moins de 5 minutes."
+  regrouper: [machine]
+  silence: 6h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "L'antivirus de {machine} est désactivé"
+    question: "Avez-vous désactivé l'antivirus de {machine}, ou installé un autre antivirus ?"
+    passe: "La protection antivirus de {machine} a été coupée le {date} et ne s'est pas réactivée."
+    pourquoi: "Sans antivirus, un fichier piégé peut s'installer sans obstacle. Le couper est souvent la première chose que fait un pirate."
+    gestes:
+      - "Réactivez-le : Sécurité Windows, puis Protection contre les virus et menaces."
+      - "N'ouvrez aucune pièce jointe sur {machine} tant qu'il est coupé."
+      - "Demandez à la personne qui l'utilise si elle l'a coupé elle-même."
+    expert: "Si l'antivirus refuse de se réactiver, ou si personne ne l'a coupé."
+  technique:
+    resume: "Defender 5001/5010/5012 sans retour (5000) sous 5 minutes."
+    verifications:
+      - "Get-MpComputerStatus | Select RealTimeProtectionEnabled, IsTamperProtected, AMRunningMode"
+      - "Vérifier les stratégies : HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender"
+      - "Activer la protection contre les falsifications (Tamper Protection)."

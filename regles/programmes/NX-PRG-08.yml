@@ -1,0 +1,39 @@
+title: Programme suspect au démarrage
+id: NX-PRG-08
+status: stable
+description: Un programme lancé à chaque démarrage se trouve dans un dossier inhabituel ou passe par un interpréteur.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1547.001]
+logsource: {product: nexlog}
+detection:
+  demarrage:
+    action: demarrage_auto
+  commande:
+    commande|contains: ['powershell', 'pwsh', 'cmd.exe /c', 'cmd /c', 'mshta', 'wscript', 'cscript', 'regsvr32', '\Temp\', '\Users\Public\', '\Downloads\', 'http://', 'https://', '.vbs', '.hta']
+  condition: demarrage and commande
+level: high
+falsepositives:
+  - Script de connexion mis en place par l'entreprise
+nexlog:
+  score: 66
+  facteurs: {logiciel_installe: -8, hors_horaires: 6}
+  regrouper: [machine, service]
+  silence: 4h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "Un programme suspect se lance au démarrage de {machine}"
+    question: "Avez-vous installé un nouveau programme sur {machine} ?"
+    passe: "« {service} » a été ajouté aux programmes qui se lancent à chaque démarrage de {machine}. Son emplacement est inhabituel."
+    pourquoi: "Se relancer à chaque démarrage permet à un virus de survivre quand on éteint l'ordinateur."
+    gestes:
+      - "Demandez à la personne si elle a installé quelque chose récemment."
+      - "Évitez de redémarrer {machine} avant l'avis de votre prestataire."
+      - "Transmettez-lui cette alerte."
+    expert: "Aujourd'hui si personne ne reconnaît ce programme."
+  technique:
+    resume: "Nouvelle entrée Run/RunOnce ou dossier Démarrage pointant vers un interpréteur ou un dossier inscriptible."
+    verifications:
+      - "Commande : {commande}"
+      - "Emplacement : {fichier}"
+      - "Autoruns (Sysinternals) pour une vue complète."

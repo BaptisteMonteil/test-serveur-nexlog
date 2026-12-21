@@ -1,0 +1,43 @@
+title: Mots de passe essayés depuis Internet
+id: NX-CON-08
+status: stable
+description: Au moins 15 échecs de connexion venus d'Internet en 10 minutes, toutes adresses confondues.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1110]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: connexion_echec
+    reseau: internet
+  condition: echec
+correlation:
+  type: event_count
+  group-by: [machine]
+  timespan: 10m
+  condition: {gte: 15}
+level: medium
+falsepositives:
+  - Bruit de fond d'Internet sur un serveur volontairement exposé et bien protégé (connexion par clé uniquement)
+nexlog:
+  score: 46
+  facteurs: {comptes_inexistants: -12, volume: 6}
+  regrouper: [machine]
+  silence: 24h
+  iso27001: ["8.5", "8.16", "8.20"]
+  fiche:
+    titre: "Des inconnus essaient d'entrer sur {machine} depuis Internet"
+    question: "Savez-vous que {machine} est accessible depuis Internet ?"
+    passe: "{nombre} mots de passe ont été essayés sur {machine} en {duree}[[, depuis {origine}]]. Aucun n'a fonctionné."
+    pourquoi: "Cette machine est visible depuis Internet. Des robots essaient des mots de passe jour et nuit, partout dans le monde. Tant que la porte reste visible, ils continueront."
+    gestes:
+      - "Demandez à votre prestataire si cet accès depuis Internet est vraiment nécessaire."
+      - "Faites-le fermer ou protéger par un VPN."
+      - "Vérifiez que les mots de passe de {machine} sont longs et uniques."
+    expert: "Dans les prochains jours, pour fermer cet accès. Tout de suite si une connexion a réussi."
+  technique:
+    resume: "Force brute distribuée sur un service d'authentification exposé (SSH, RDP…)."
+    verifications:
+      - "Restreindre l'accès : règle de pare-feu par adresse source, VPN, ou connexion par clé seulement (PasswordAuthentication no)."
+      - "Mettre en place un blocage automatique (fail2ban, CrowdSec) ou la stratégie de verrouillage Windows."
+      - "Vérifier qu'aucune connexion réussie ne vient des mêmes adresses."

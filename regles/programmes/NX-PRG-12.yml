@@ -1,0 +1,42 @@
+title: Prise en main à distance par un autre ordinateur
+id: NX-PRG-12
+status: stable
+description: Un programme a été lancé à distance avec PsExec, ou par un service d'administration à distance de Windows.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.lateral_movement, attack.t1021.002, attack.t1569.002, attack.t1047]
+logsource: {product: nexlog}
+detection:
+  psexec:
+    action: service_cree
+    service|startswith: PSEXESVC
+  wmi:
+    action: programme_lance
+    parent: [wmiprvse.exe, wsmprovhost.exe]
+    processus: [cmd.exe, powershell.exe, pwsh.exe]
+  condition: psexec or wmi
+level: medium
+falsepositives:
+  - Outil d'administration du prestataire
+  - Logiciel d'inventaire ou de télégestion
+nexlog:
+  score: 52
+  facteurs: {hors_horaires: 14, serveur: 6, admin_habituel: -10}
+  regrouper: [machine]
+  silence: 12h
+  iso27001: ["8.16", "8.18"]
+  fiche:
+    titre: "Un autre ordinateur a pris la main sur {machine}"
+    question: "Votre prestataire administre-t-il {machine} à distance en ce moment ?"
+    passe: "Le {date}, une commande a été lancée sur {machine} à distance, depuis un autre ordinateur."
+    pourquoi: "Les prestataires utilisent ces outils tous les jours. Les pirates aussi, pour passer d'un ordinateur au suivant."
+    gestes:
+      - "Demandez à votre prestataire s'il est en train de travailler sur {machine}."
+      - "Si c'est lui, répondez « Oui » : Nexlog s'en souviendra."
+      - "Sinon, débranchez la machine du réseau."
+    expert: "Immédiatement si votre prestataire n'y est pour rien."
+  technique:
+    resume: "Exécution distante : PsExec (service PSEXESVC), WMI ou WinRM."
+    verifications:
+      - "Commande : {commande}"
+      - "Rechercher la connexion réseau (4624 type 3) qui précède et son adresse d'origine."

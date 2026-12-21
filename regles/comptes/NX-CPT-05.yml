@@ -1,0 +1,36 @@
+title: Mot de passe réinitialisé par un tiers
+id: NX-CPT-05
+status: stable
+description: Le mot de passe d'un compte a été remplacé par quelqu'un d'autre (Windows 4724).
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1098]
+logsource: {product: nexlog}
+detection:
+  reset:
+    action: mdp_reinitialise
+  systeme:
+    compte_systeme: oui
+  condition: reset and not systeme
+level: low
+falsepositives:
+  - Demande d'un utilisateur qui a oublié son mot de passe
+nexlog:
+  score: 26
+  facteurs: {compte_admin: 8, hors_horaires: 12, admin_habituel: -10}
+  regrouper: [machine, cible]
+  silence: 1h
+  iso27001: ["5.17", "8.16"]
+  fiche:
+    titre: "Le mot de passe de « {cible} » a été remplacé"
+    question: "Avez-vous demandé un nouveau mot de passe pour « {cible} » ?"
+    passe: "[[« {compte} » a remplacé ]]le mot de passe du compte « {cible} » sur {machine} le {date}."
+    pourquoi: "C'est courant après un oubli. Mais remplacer un mot de passe est aussi un moyen de prendre la place de quelqu'un."
+    gestes:
+      - "Demandez à « {cible} » s'il l'avait demandé."
+      - "Si ce n'est pas le cas, prévenez votre prestataire."
+    expert: "Si la personne concernée n'a rien demandé."
+  technique:
+    resume: "Événement 4724 : réinitialisation du mot de passe par un autre compte."
+    verifications:
+      - "Vérifier l'auteur et la machine depuis laquelle il a agi."

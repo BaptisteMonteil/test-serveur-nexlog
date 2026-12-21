@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = ["crates/commun", "crates/serveur", "crates/agent", "crates/simulateur"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/BaptisteMonteil/test-serveur-nexlog"
+
+[workspace.dependencies]
+nexlog-commun = { path = "crates/commun" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+ring = "0.17"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std", "display"] }
+
+# Réglages de compilation : binaires petits et rapides.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Profil de travail : compile vite, proche du comportement final.
+[profile.essai]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 2
+panic = "unwind"
+strip = false
+incremental = true

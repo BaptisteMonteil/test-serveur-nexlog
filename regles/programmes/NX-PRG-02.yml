@@ -1,0 +1,38 @@
+title: Nouveau service installé
+id: NX-PRG-02
+status: stable
+description: Un service jamais vu dans l'entreprise vient d'être créé. Information, utile à la corrélation.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1543.003]
+logsource: {product: nexlog}
+detection:
+  service:
+    action: service_cree
+  psexec:
+    service|startswith: PSEXESVC
+  condition: service and not psexec
+level: low
+falsepositives:
+  - Installation ou mise à jour d'un logiciel
+nexlog:
+  score: 24
+  habitude: service
+  nouveau_seulement: true
+  facteurs: {logiciel_installe: -10, mise_a_jour: -10, hors_horaires: 5}
+  regrouper: [machine, service]
+  silence: 24h
+  iso27001: ["8.16", "8.19"]
+  fiche:
+    titre: "Un nouveau service a été installé sur {machine}"
+    question: "Un logiciel a-t-il été installé sur {machine} ?"
+    passe: "Le service « {service} » a été installé sur {machine}[[ par « {compte} »]]. Nexlog ne l'avait jamais vu dans votre entreprise."
+    pourquoi: "C'est le plus souvent un logiciel que quelqu'un vient d'installer. Nexlog le note au cas où d'autres événements s'y ajouteraient."
+    gestes:
+      - "Demandez qui a installé un logiciel ce jour-là."
+      - "Si personne ne sait, parlez-en à votre prestataire."
+    expert: "Si ce logiciel vous est inconnu."
+  technique:
+    resume: "Service absent des habitudes de l'entreprise."
+    verifications:
+      - "Chemin du service : {fichier}"

@@ -1,0 +1,44 @@
+title: Vol de mots de passe
+id: NX-PRG-10
+status: stable
+description: Un programme tente d'extraire les mots de passe de la mémoire ou du registre de Windows.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1003.001, attack.t1003.002]
+logsource: {product: nexlog}
+detection:
+  source:
+    action: [programme_lance, script_suspect]
+  outil:
+    commande|contains: ['mimikatz', 'sekurlsa', 'lsadump', 'invoke-mimikatz', 'gsecdump', 'pwdump']
+  memoire:
+    commande|re: '(?i)(procdump.*lsass|comsvcs(\.dll)?.*(minidump|#24)|lsass.*\.dmp)'
+  registre:
+    commande|re: '(?i)\breg(\.exe)?["'']?\s+save\s+["'']?(hklm|hkey_local_machine)\\(sam|security|system)\b'
+  annuaire:
+    commande|re: '(?i)ntdsutil.*(ifm|snapshot)'
+  condition: source and (outil or memoire or registre or annuaire)
+level: critical
+falsepositives:
+  - Test d'intrusion planifié
+nexlog:
+  score: 93
+  toujours: true
+  regrouper: [machine]
+  silence: 4h
+  iso27001: ["5.17", "8.7", "8.16"]
+  fiche:
+    titre: "Quelqu'un tente de voler les mots de passe de {machine}"
+    passe: "Le {date}, un programme a essayé de copier les mots de passe enregistrés dans {machine}[[, avec le compte « {compte} »]]."
+    pourquoi: "Avec ces mots de passe, un pirate peut passer d'un ordinateur à l'autre, puis atteindre vos serveurs et vos sauvegardes."
+    gestes:
+      - "Débranchez {machine} du réseau tout de suite, sans l'éteindre."
+      - "Ne vous connectez plus à cette machine, même pour vérifier."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement."
+  technique:
+    resume: "Extraction d'identifiants (LSASS, SAM, NTDS)."
+    verifications:
+      - "Commande : {commande}"
+      - "Considérer comme volés tous les comptes ayant ouvert une session sur la machine : les réinitialiser."
+      - "Rechercher des connexions de ces comptes sur les autres machines depuis {heure}."

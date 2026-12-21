@@ -1,0 +1,43 @@
+title: Préparation d'un rançongiciel
+id: NX-PRO-10
+status: stable
+description: Une commande supprime les sauvegardes locales ou empêche la réparation de Windows.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.impact, attack.t1490]
+logsource: {product: nexlog}
+detection:
+  source:
+    action: [programme_lance, script_suspect]
+  copies:
+    commande|re: '(?i)(vssadmin.*delete\s+shadows.*(/all|/quiet)|vssadmin.*resize\s+shadowstorage|wmic.*shadowcopy.*delete|win32_shadowcopy.*(delete|remove-))'
+  demarrage:
+    commande|re: '(?i)bcdedit.*(recoveryenabled.*no|bootstatuspolicy.*ignoreallfailures)'
+  sauvegarde:
+    commande|re: '(?i)wbadmin.*delete\s+(catalog|systemstatebackup|backup)'
+  condition: source and (copies or demarrage or sauvegarde)
+level: critical
+falsepositives:
+  - Logiciel de sauvegarde qui supprime toutes les copies (rare, à placer en exception)
+nexlog:
+  score: 96
+  toujours: true
+  regrouper: [machine]
+  silence: 1h
+  iso27001: ["8.7", "8.13", "8.16"]
+  fiche:
+    titre: "Vos fichiers sont peut-être en danger sur {machine}"
+    passe: "Le {date}, une commande a supprimé les copies de secours de {machine}[[, avec le compte « {compte} »]]."
+    pourquoi: "C'est ce que font les virus qui bloquent vos fichiers contre une rançon, juste avant de passer à l'action. Chaque minute compte."
+    gestes:
+      - "Débranchez {machine} du réseau maintenant (câble et Wi-Fi), sans l'éteindre."
+      - "Débranchez aussi vos disques de sauvegarde."
+      - "Demandez à tout le monde de ne plus ouvrir de fichiers partagés."
+    expert: "Immédiatement : votre prestataire est déjà prévenu. Vous pouvez aussi demander de l'aide sur cybermalveillance.gouv.fr."
+  technique:
+    resume: "Suppression des clichés instantanés ou des options de récupération (T1490)."
+    verifications:
+      - "Commande : {commande}"
+      - "Isoler la machine et les partages auxquels elle accède ; vérifier les sauvegardes hors ligne."
+      - "Chercher le même programme parent sur toutes les machines."
+      - "Conserver les preuves : ne pas réinstaller avant copie du disque."

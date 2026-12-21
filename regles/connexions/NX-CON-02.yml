@@ -1,0 +1,44 @@
+title: Plusieurs comptes essayés depuis un même appareil
+id: NX-CON-02
+status: stable
+description: Au moins 6 comptes différents essayés sans succès depuis la même adresse interne en 10 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1110.003]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: connexion_echec
+  sans_adresse:
+    reseau: [internet, aucun]
+  condition: echec and not sans_adresse
+correlation:
+  type: value_count
+  group-by: [machine, ip]
+  timespan: 10m
+  condition: {field: compte, gte: 6}
+level: high
+falsepositives:
+  - Serveur de bureau à distance partagé par de nombreux utilisateurs
+nexlog:
+  score: 62
+  facteurs: {hors_horaires: 10, volume: 10, comptes_inexistants: -8}
+  regrouper: [machine, ip]
+  silence: 4h
+  iso27001: ["8.5", "8.15", "8.16"]
+  fiche:
+    titre: "Un appareil de votre réseau essaie plusieurs comptes sur {machine}"
+    question: "Quelqu'un teste-t-il des accès à {machine} en ce moment, par exemple votre prestataire ?"
+    passe: "En {duree}, {distincts} comptes différents ont été essayés sur {machine}[[ depuis {origine}]]. Aucune erreur de frappe n'explique autant de comptes."
+    pourquoi: "Un pirate déjà présent sur un ordinateur essaie souvent le même mot de passe sur tous les comptes de l'entreprise. L'appareil à l'origine des essais est peut-être infecté."
+    gestes:
+      - "Repérez l'appareil qui porte cette adresse et débranchez son câble réseau ou coupez son Wi-Fi."
+      - "Ne l'éteignez pas : votre prestataire pourra l'examiner."
+      - "Prévenez votre prestataire informatique."
+    expert: "Dès maintenant, sauf si votre prestataire confirme qu'il fait un test."
+  technique:
+    resume: "Pulvérisation de mots de passe (password spraying) depuis une adresse interne."
+    verifications:
+      - "Isoler la machine source et relever ses processus réseau (netstat -ano, ss -tnp)."
+      - "Vérifier si l'un des comptes essayés a ouvert une session depuis la même adresse."
+      - "Contrôler la présence des mêmes essais sur les autres machines (page Journaux, filtre par adresse)."

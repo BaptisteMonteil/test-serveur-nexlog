@@ -1,0 +1,38 @@
+title: Document qui lance un programme
+id: NX-PRG-06
+status: stable
+description: Word, Excel, Outlook ou un lecteur PDF démarre un interpréteur de commandes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1204.002, attack.t1566.001]
+logsource: {product: nexlog}
+detection:
+  lancement:
+    action: programme_lance
+    parent: [winword.exe, excel.exe, powerpnt.exe, outlook.exe, onenote.exe, msaccess.exe, mspub.exe, acrord32.exe, acrobat.exe, soffice.bin]
+    processus: [cmd.exe, powershell.exe, pwsh.exe, wscript.exe, cscript.exe, mshta.exe, regsvr32.exe, certutil.exe, bitsadmin.exe]
+  condition: lancement
+level: critical
+falsepositives:
+  - Macro interne à l'entreprise qui appelle un script
+nexlog:
+  score: 86
+  toujours: true
+  regrouper: [machine, compte]
+  silence: 4h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "Un document piégé a peut-être été ouvert sur {machine}"
+    passe: "Un document ouvert dans {parent} a lancé un autre programme ({processus}) sur {machine}[[, avec le compte « {compte} »]]. Un document normal ne fait pas cela."
+    pourquoi: "C'est ainsi que commencent la plupart des attaques par e-mail : une pièce jointe qui, une fois ouverte, installe un virus."
+    gestes:
+      - "Débranchez {machine} du réseau (câble ou Wi-Fi), sans l'éteindre."
+      - "Demandez quel document vient d'être ouvert et ne le transférez à personne."
+      - "Prévenez vos collègues de ne pas ouvrir le même e-mail."
+    expert: "Immédiatement : votre prestataire est déjà prévenu."
+  technique:
+    resume: "Application bureautique parente d'un interpréteur de commandes."
+    verifications:
+      - "Commande lancée : {commande}"
+      - "Récupérer le document et l'e-mail d'origine, puis chercher les autres destinataires."
+      - "Vérifier les tâches, services et programmes au démarrage créés dans la foulée."

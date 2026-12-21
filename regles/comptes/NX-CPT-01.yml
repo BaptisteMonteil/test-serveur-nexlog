@@ -1,0 +1,38 @@
+title: Nouveau compte créé
+id: NX-CPT-01
+status: stable
+description: Création d'un compte utilisateur (Windows 4720, useradd).
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1136]
+logsource: {product: nexlog}
+detection:
+  creation:
+    action: compte_cree
+  condition: creation
+level: medium
+falsepositives:
+  - Arrivée d'un salarié
+  - Installation d'un logiciel qui crée son propre compte technique
+nexlog:
+  score: 45
+  facteurs: {compte_technique: -40, admin_habituel: -14, hors_horaires: 14, mise_a_jour: -25}
+  regrouper: [machine, cible]
+  silence: 1h
+  iso27001: ["5.16", "8.16"]
+  fiche:
+    titre: "Un nouveau compte a été créé sur {machine}"
+    question: "Avez-vous demandé la création du compte « {cible} » ?"
+    passe: "Le compte « {cible} » a été créé sur {machine} le {date}[[ par « {compte} »]]."
+    pourquoi: "Créer un compte discret est une façon courante, pour un pirate, de revenir plus tard même si vous changez les autres mots de passe."
+    gestes:
+      - "Demandez à votre équipe et à votre prestataire si ce compte est prévu."
+      - "Si personne ne le reconnaît, demandez qu'il soit désactivé."
+      - "Répondez à cette alerte pour que Nexlog sache si c'est normal."
+    expert: "Si personne ne sait pourquoi ce compte existe."
+  technique:
+    resume: "Création de compte local ou de domaine."
+    verifications:
+      - "Vérifier l'auteur de la création et l'adresse de sa session."
+      - "Contrôler les groupes du compte (net user <compte>, id <compte>)."
+      - "Désactiver plutôt que supprimer, pour garder les traces (net user <compte> /active:no, usermod -L <compte>)."

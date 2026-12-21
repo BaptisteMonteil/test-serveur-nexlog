@@ -1,0 +1,44 @@
+title: Pare-feu désactivé
+id: NX-PRO-05
+status: stable
+description: Le pare-feu de la machine est coupé et n'est pas revenu en 5 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.004]
+logsource: {product: nexlog}
+detection:
+  windows:
+    action: parefeu_desactive
+  linux:
+    action: elevation_ok
+    commande|re: '(ufw\s+(--force\s+)?(disable|reset)|iptables\s+(-F|--flush)|nft\s+flush\s+ruleset|systemctl\s+(stop|disable|mask)\s+(--now\s+)?(ufw|nftables|firewalld|iptables))'
+  condition: windows or linux
+level: medium
+falsepositives:
+  - Test réseau d'un technicien
+nexlog:
+  score: 55
+  facteurs: {hors_horaires: 12, serveur: 6, admin_habituel: -6}
+  annulation:
+    action: parefeu_active
+    delai: 5m
+    meme: [machine]
+    texte: "Le pare-feu a été réactivé en moins de 5 minutes."
+  regrouper: [machine]
+  silence: 6h
+  iso27001: ["8.16", "8.20"]
+  fiche:
+    titre: "Le pare-feu de {machine} est coupé"
+    question: "Votre prestataire a-t-il coupé le pare-feu de {machine} ?"
+    passe: "Le pare-feu, qui filtre les connexions vers {machine}, a été désactivé le {date}[[ par « {compte} »]]. Il n'est pas revenu."
+    pourquoi: "Sans pare-feu, les autres ordinateurs du réseau peuvent accéder librement à cette machine. Un virus s'y propage alors plus facilement."
+    gestes:
+      - "Demandez à votre prestataire si c'est voulu."
+      - "Réactivez-le : Sécurité Windows, puis Pare-feu et protection du réseau."
+      - "Vérifiez demain qu'il est toujours actif."
+    expert: "Si personne n'a coupé le pare-feu volontairement."
+  technique:
+    resume: "Firewall 2003/2082 (EnableFirewall = 0) ou commande ufw/iptables/nft."
+    verifications:
+      - "Get-NetFirewallProfile | Select Name, Enabled ; ufw status ; nft list ruleset"
+      - "Vérifier qu'aucune stratégie de groupe ne le désactive."

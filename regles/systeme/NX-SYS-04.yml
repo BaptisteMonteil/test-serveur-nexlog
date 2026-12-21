@@ -1,0 +1,36 @@
+title: Horloge de la machine modifiée
+id: NX-SYS-04
+status: stable
+description: L'heure a été changée de plus de 5 minutes par un utilisateur.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1070.006]
+logsource: {product: nexlog}
+detection:
+  heure:
+    action: heure_modifiee
+  automatique:
+    processus: [svchost.exe, vmtoolsd.exe, vboxservice.exe]
+  condition: heure and not automatique
+level: low
+falsepositives:
+  - Correction d'une horloge déréglée (pile usée)
+nexlog:
+  score: 32
+  facteurs: {hors_horaires: 8, serveur: 6, admin_habituel: -6}
+  regrouper: [machine]
+  silence: 12h
+  iso27001: ["8.17"]
+  fiche:
+    titre: "L'heure de {machine} a été changée"
+    question: "Quelqu'un a-t-il remis {machine} à l'heure ?"
+    passe: "L'horloge de {machine} a été modifiée le {date}[[ par « {compte} »]]."
+    pourquoi: "Une heure fausse rend les enquêtes plus difficiles : on ne sait plus dans quel ordre les choses se sont passées."
+    gestes:
+      - "Vérifiez que la date et l'heure affichées sont justes."
+      - "Laissez Windows régler l'heure automatiquement."
+    expert: "Si l'heure se dérègle de nouveau."
+  technique:
+    resume: "Événement 4616 : saut de plus de 5 minutes, hors service de temps."
+    verifications:
+      - "w32tm /query /status ; w32tm /resync"

@@ -1,0 +1,36 @@
+title: Compte verrouillé
+id: NX-CON-04
+status: stable
+description: Un compte a été verrouillé après trop d'erreurs de mot de passe (Windows 4740).
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1110]
+logsource: {product: nexlog}
+detection:
+  verrou:
+    action: compte_verrouille
+  condition: verrou
+level: low
+falsepositives:
+  - Mot de passe oublié, ou ancien mot de passe resté enregistré sur un appareil
+nexlog:
+  score: 30
+  facteurs: {compte_admin: 12, hors_horaires: 12}
+  regrouper: [cible]
+  silence: 4h
+  iso27001: ["5.17", "8.16"]
+  fiche:
+    titre: "Le compte « {cible} » a été verrouillé"
+    question: "« {cible} » a-t-il oublié son mot de passe ?"
+    passe: "Trop de mots de passe incorrects ont été saisis pour le compte « {cible} ». Windows l'a verrouillé par sécurité[[, à la suite d'essais depuis l'ordinateur {appareil}]]."
+    pourquoi: "C'est le plus souvent un oubli. Mais un verrouillage peut aussi être la trace de quelqu'un qui cherche à deviner le mot de passe."
+    gestes:
+      - "Demandez à la personne si elle s'est trompée de mot de passe."
+      - "Attendez quelques minutes ou demandez le déverrouillage à votre prestataire."
+      - "Si elle n'y est pour rien, changez son mot de passe."
+    expert: "Si le compte se verrouille de nouveau sans raison."
+  technique:
+    resume: "Événement 4740. L'ordinateur appelant figure dans le champ TargetDomainName."
+    verifications:
+      - "Rechercher les échecs 4625/4771/4776 qui précèdent et leur poste d'origine."
+      - "Vérifier les services, tâches et lecteurs réseau configurés avec l'ancien mot de passe."

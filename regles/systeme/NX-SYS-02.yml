@@ -1,0 +1,36 @@
+title: Détournement des programmes du système
+id: NX-SYS-02
+status: stable
+description: Le fichier /etc/ld.so.preload a été créé ou modifié.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1574.006]
+logsource: {product: nexlog}
+detection:
+  fichier:
+    action: fichier_modifie
+    groupe: programmes du système
+  condition: fichier
+level: critical
+falsepositives:
+  - Quelques outils de journalisation ou d'optimisation mémoire
+nexlog:
+  score: 85
+  toujours: true
+  regrouper: [machine]
+  silence: 6h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "Les programmes de {machine} ont peut-être été détournés"
+    passe: "Le {date}, un réglage caché de {machine} a changé. Il permet de glisser un programme espion dans tous les autres."
+    pourquoi: "Ce fichier n'existe pas sur une machine normale. Des logiciels espions s'en servent pour se rendre invisibles."
+    gestes:
+      - "Ne vous connectez plus à {machine}."
+      - "Débranchez-la du réseau si vous pouvez le faire sans l'éteindre."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement."
+  technique:
+    resume: "/etc/ld.so.preload modifié : technique de rootkit en espace utilisateur."
+    verifications:
+      - "cat /etc/ld.so.preload, avec un binaire statique (busybox)"
+      - "Les outils de la machine peuvent mentir : examiner le disque depuis un autre système."

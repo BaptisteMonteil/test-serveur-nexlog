@@ -1,0 +1,45 @@
+title: Protection arrêtée
+id: NX-PRO-07
+status: stable
+description: Un service de sécurité s'arrête ou est désactivé, sans redémarrer dans les 3 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.001]
+logsource: {product: nexlog}
+detection:
+  arret:
+    action: service_arrete
+    service: [ufw, nftables, firewalld, fail2ban, crowdsec, auditd, rsyslog, syslog-ng, clamav-daemon, apparmor]
+  desactive:
+    action: service_desactive
+    service: [WinDefend, Sense, WdNisSvc, MpsSvc, EventLog, wscsvc, SepMasterService, ekrn, avast!, MBAMService]
+  condition: arret or desactive
+level: medium
+falsepositives:
+  - Mise à jour du système
+  - Extinction de la machine
+nexlog:
+  score: 52
+  facteurs: {arret_machine: -60, mise_a_jour: -28, hors_horaires: 10, admin_present: -8}
+  annulation:
+    action: [service_demarre, systeme_arrete]
+    delai: 3m
+    meme: [machine, service]
+    texte: "Le service a redémarré aussitôt."
+  regrouper: [machine, service]
+  silence: 6h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "Une protection de {machine} s'est arrêtée"
+    question: "Votre prestataire intervient-il sur {machine} ?"
+    passe: "Le programme de protection « {service} » s'est arrêté sur {machine} le {date} et n'a pas redémarré."
+    pourquoi: "Ces programmes protègent la machine ou gardent une trace de ce qui s'y passe. Leur arrêt peut être un incident technique, ou un acte volontaire."
+    gestes:
+      - "Demandez à votre prestataire s'il a arrêté ce programme."
+      - "Demandez-lui de le relancer."
+    expert: "Aujourd'hui si l'arrêt n'était pas prévu."
+  technique:
+    resume: "Arrêt ou désactivation d'un service de sécurité."
+    verifications:
+      - "systemctl status {service} ; journalctl -u {service} -n 50"
+      - "Windows : Get-Service {service} | Select Status, StartType"

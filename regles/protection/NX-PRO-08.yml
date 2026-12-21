@@ -1,0 +1,40 @@
+title: Agent Nexlog arrêté à la main
+id: NX-PRO-08
+status: stable
+description: Le service de l'agent a été arrêté alors que la machine reste allumée.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.001]
+logsource: {product: nexlog}
+detection:
+  arret:
+    action: agent_arrete
+  condition: arret
+level: medium
+falsepositives:
+  - Maintenance ou désinstallation volontaire
+nexlog:
+  score: 54
+  facteurs: {hors_horaires: 12, arret_machine: -60, admin_present: -8}
+  annulation:
+    action: [agent_demarre, systeme_arrete]
+    delai: 5m
+    meme: [machine]
+    texte: "La surveillance a repris aussitôt."
+  regrouper: [machine]
+  silence: 6h
+  iso27001: ["8.15", "8.16"]
+  fiche:
+    titre: "La surveillance de {machine} a été arrêtée"
+    question: "Votre prestataire a-t-il arrêté Nexlog sur {machine} ?"
+    passe: "Le {date}, le programme Nexlog installé sur {machine} a été arrêté, alors que la machine est toujours allumée."
+    pourquoi: "Depuis cet arrêt, Nexlog ne voit plus ce qui se passe sur cette machine. Quelqu'un pourrait en profiter."
+    gestes:
+      - "Demandez à votre prestataire s'il est à l'origine de cet arrêt."
+      - "Demandez-lui de relancer la surveillance."
+    expert: "Aujourd'hui si personne n'a arrêté la surveillance."
+  technique:
+    resume: "L'agent a annoncé l'arrêt de son service, sans extinction du système."
+    verifications:
+      - "Linux : systemctl status nexlog-agent ; journalctl -u nexlog-agent -n 50"
+      - "Windows : Get-Service NexlogAgent ; journal Système, événements 7036/7040"

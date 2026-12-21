@@ -1,0 +1,43 @@
+title: Commande d'administration dangereuse
+id: NX-DRO-04
+status: stable
+description: Commande lancée avec les droits d'administrateur et typique d'une prise de contrôle à distance ou d'un vol de mots de passe.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1059.004, attack.t1003.008]
+logsource: {product: nexlog}
+detection:
+  admin:
+    action: elevation_ok
+  prise_en_main:
+    commande|contains: ['/dev/tcp/', '/dev/udp/', 'nc -e', 'ncat -e', 'nc.traditional -e', 'bash -i >', 'pty.spawn']
+  empreintes:
+    commande|re: '(cat|cp|tar|scp|less|more|base64|curl)\b.*/etc/shadow'
+  verrou:
+    commande|re: 'chattr\s+-[a-z]*i'
+  condition: admin and (prise_en_main or empreintes or verrou)
+level: high
+falsepositives:
+  - Test d'intrusion planifié
+  - Sauvegarde manuelle de /etc par un administrateur
+nexlog:
+  score: 78
+  facteurs: {hors_horaires: 8}
+  regrouper: [machine, compte]
+  silence: 1h
+  iso27001: ["8.2", "8.16", "8.18"]
+  fiche:
+    titre: "Une commande dangereuse a été lancée sur {machine}"
+    passe: "Le {date}, le compte « {compte} » a lancé sur {machine} une commande que l'on retrouve surtout dans des attaques."
+    pourquoi: "Ce type de commande sert à prendre le contrôle d'une machine à distance ou à copier les mots de passe qu'elle contient."
+    gestes:
+      - "N'utilisez plus {machine} pour l'instant, mais ne l'éteignez pas."
+      - "Débranchez-la du réseau si vous le pouvez."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement, sauf si votre prestataire est justement en train de tester la sécurité."
+  technique:
+    resume: "Interpréteur inversé, lecture de /etc/shadow ou retrait d'attribut immuable via sudo."
+    verifications:
+      - "Commande exacte : {commande}"
+      - "Relever les connexions sortantes (ss -tnp) et les processus enfants du terminal."
+      - "Si confirmé : isoler la machine et changer tous les mots de passe locaux."

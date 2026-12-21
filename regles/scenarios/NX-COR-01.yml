@@ -1,0 +1,38 @@
+title: Attaque en plusieurs étapes
+id: NX-COR-01
+status: stable
+description: Plusieurs étapes différentes d'une attaque touchent la même machine en quelques heures.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: []
+logsource: {product: nexlog}
+detection:
+  jamais:
+    message|exists: false
+    action: test_installation
+    code: 1
+  condition: jamais
+level: critical
+falsepositives:
+  - Grosse intervention du prestataire sans mode intervention activé
+nexlog:
+  score: 88
+  tactique: impact
+  toujours: true
+  iso27001: ["5.25", "5.26", "8.16"]
+  fiche:
+    titre: "{machine} est probablement contrôlée par un pirate"
+    passe: "Nexlog a relié plusieurs événements inquiétants sur {machine}. Séparés, ils pourraient s'expliquer. Ensemble, ils racontent une attaque : {etapes}."
+    pourquoi: "Chaque étape rapproche le pirate de vos fichiers et de vos sauvegardes. Agir maintenant limite fortement les dégâts."
+    gestes:
+      - "Débranchez {machine} du réseau (câble et Wi-Fi), sans l'éteindre."
+      - "Ne vous connectez plus à cette machine et n'y branchez rien."
+      - "Attendez l'appel de votre prestataire : il a reçu le dossier complet."
+    expert: "Immédiatement. Vous pouvez aussi demander de l'aide sur cybermalveillance.gouv.fr."
+  technique:
+    resume: "Corrélation de plusieurs tactiques MITRE ATT&CK sur une même machine : {etapes}."
+    verifications:
+      - "Suivre la chronologie de l'alerte, du premier au dernier signal."
+      - "Isoler la machine, conserver la mémoire et le disque."
+      - "Réinitialiser tous les comptes vus dans l'alerte[[ : {compte}]]."
+      - "Si des données personnelles sont touchées : la CNIL doit être notifiée sous 72 heures (RGPD, article 33)."

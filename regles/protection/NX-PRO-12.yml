@@ -1,0 +1,41 @@
+title: Virus bloqués à répétition
+id: NX-PRO-12
+status: stable
+description: L'antivirus neutralise au moins 3 menaces sur la même machine en 24 heures.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1204]
+logsource: {product: nexlog}
+detection:
+  nettoye:
+    action: antivirus_nettoye
+  condition: nettoye
+correlation:
+  type: event_count
+  group-by: [machine]
+  timespan: 24h
+  condition: {gte: 3}
+level: medium
+falsepositives:
+  - Analyse d'un vieux disque contenant plusieurs fichiers infectés
+nexlog:
+  score: 48
+  facteurs: {menace_mineure: -14, volume: 8}
+  regrouper: [machine]
+  silence: 24h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "L'antivirus bloque des virus à répétition sur {machine}"
+    question: "Quelqu'un a-t-il branché un disque ou téléchargé des fichiers sur {machine} ?"
+    passe: "L'antivirus a neutralisé {nombre} fichiers dangereux sur {machine} en moins d'une journée."
+    pourquoi: "Un virus bloqué, c'est la protection qui marche. Plusieurs de suite, c'est souvent une source qui continue d'en envoyer : un disque, un site, un logiciel piégé."
+    gestes:
+      - "Demandez à la personne ce qu'elle a ouvert, branché ou installé."
+      - "Débranchez les clés USB et disques externes."
+      - "Demandez une analyse complète à votre prestataire."
+    expert: "Aujourd'hui, pour trouver d'où viennent ces fichiers."
+  technique:
+    resume: "Détections Defender répétées : persistance ou source active probable."
+    verifications:
+      - "Comparer les chemins des fichiers neutralisés pour repérer la source commune."
+      - "Contrôler les programmes au démarrage, tâches et extensions de navigateur."

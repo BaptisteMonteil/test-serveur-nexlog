@@ -1,0 +1,43 @@
+title: Connexion en dehors des horaires habituels
+id: NX-CON-05
+status: stable
+description: Une personne ouvre une session en dehors des horaires de l'entreprise, à une heure où on ne la voit jamais.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.initial_access, attack.t1078]
+logsource: {product: nexlog}
+detection:
+  session:
+    action: connexion_ok
+    mode: [distance, clavier]
+    horaire: ferme
+  systeme:
+    compte_systeme: oui
+  condition: session and not systeme
+level: medium
+falsepositives:
+  - Travail exceptionnel le soir ou le week-end
+nexlog:
+  score: 44
+  tactique: acces
+  habitude: horaire
+  nouveau_seulement: true
+  facteurs: {ip_externe: 10, compte_admin: 6, machine_importante: 6}
+  regrouper: [compte]
+  silence: 12h
+  iso27001: ["5.15", "8.16"]
+  fiche:
+    titre: "Connexion inhabituelle à {machine} à {heure}"
+    question: "Est-ce vous qui vous êtes connecté à {machine} à {heure} avec le compte « {compte} » ?"
+    passe: "Le {date}, le compte « {compte} » a ouvert une session [[{acces} ]]sur {machine}[[ depuis {origine}]]. L'entreprise était fermée et ce compte ne travaille pas à cette heure-là d'habitude."
+    pourquoi: "Les pirates agissent souvent la nuit ou le week-end, quand personne ne regarde. Si quelqu'un de chez vous travaillait, tout va bien."
+    gestes:
+      - "Demandez à la personne qui utilise ce compte si c'était elle."
+      - "Si ce n'était pas elle, changez son mot de passe."
+      - "Notez l'heure de la connexion pour votre prestataire."
+    expert: "Si personne ne reconnaît cette connexion."
+  technique:
+    resume: "Ouverture de session interactive ou distante hors plage horaire, créneau absent des habitudes du compte."
+    verifications:
+      - "Vérifier l'adresse d'origine et la durée de la session."
+      - "Relever les actions du compte pendant la session (programmes lancés, fichiers sensibles, comptes créés)."

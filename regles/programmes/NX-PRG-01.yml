@@ -1,0 +1,44 @@
+title: Service suspect installé
+id: NX-PRG-01
+status: stable
+description: Un service Windows est créé avec une commande ou un emplacement qu'aucun logiciel sérieux n'utilise.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1543.003, attack.t1569.002]
+logsource: {product: nexlog}
+detection:
+  service:
+    action: service_cree
+  commande:
+    fichier|contains: ['powershell', 'cmd.exe /c', 'cmd /c', '%comspec%', 'rundll32', 'mshta', 'regsvr32', 'wscript', 'cscript', '\\127.0.0.1\', '\\localhost\']
+  emplacement:
+    fichier|contains: ['\Temp\', '\Users\Public\', '\AppData\', '\Downloads\', '\Perflogs\', '\$Recycle.Bin\']
+  racine:
+    fichier|re: '(?i)^"?[a-z]:\\(programdata|windows)\\[^\\"]+\.(exe|bat|cmd|ps1)'
+  psexec:
+    service|startswith: PSEXESVC
+  condition: service and (commande or emplacement or racine) and not psexec
+level: high
+falsepositives:
+  - Certains outils de télé-assistance qui s'installent dans un dossier utilisateur
+nexlog:
+  score: 76
+  facteurs: {logiciel_installe: -10, serveur: 5, hors_horaires: 5}
+  regrouper: [machine, fichier]
+  silence: 2h
+  iso27001: ["8.7", "8.16", "8.19"]
+  fiche:
+    titre: "Un programme suspect s'est installé sur {machine}"
+    passe: "Le {date}, un programme nommé « {service} » s'est installé sur {machine} pour fonctionner en permanence[[, avec le compte « {compte} »]]. Il se lance d'une façon qu'aucun logiciel habituel n'utilise."
+    pourquoi: "Les pirates installent ce genre de programme pour garder le contrôle d'un ordinateur, même après un redémarrage."
+    gestes:
+      - "N'utilisez plus {machine} et ne l'éteignez pas."
+      - "Débranchez-la du réseau (câble ou Wi-Fi)."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement."
+  technique:
+    resume: "Service créé (7045/4697) avec un interpréteur de commandes ou un chemin inscriptible par tous."
+    verifications:
+      - "Chemin du service : {fichier}"
+      - "sc.exe qc \"{service}\" puis relever l'empreinte du fichier et sa signature (Get-AuthenticodeSignature)."
+      - "Identifier la session qui l'a créé et chercher la même création sur les autres machines."

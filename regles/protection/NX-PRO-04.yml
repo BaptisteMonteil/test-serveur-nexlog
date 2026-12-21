@@ -1,0 +1,33 @@
+title: Virus neutralisé
+id: NX-PRO-04
+status: stable
+description: L'antivirus a bloqué une menace. Information.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1204]
+logsource: {product: nexlog}
+detection:
+  nettoye:
+    action: antivirus_nettoye
+  condition: nettoye
+level: low
+falsepositives: []
+nexlog:
+  score: 32
+  facteurs: {menace_mineure: -10, serveur: 9}
+  regrouper: [machine, menace]
+  silence: 12h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "L'antivirus a bloqué un fichier dangereux sur {machine}"
+    question: "Savez-vous d'où vient ce fichier sur {machine} ?"
+    passe: "L'antivirus a trouvé et neutralisé un fichier dangereux ({menace}) sur {machine}[[, avec le compte « {compte} »]]."
+    pourquoi: "La protection a fonctionné. Il reste utile de comprendre d'où vient ce fichier, pour éviter que cela recommence."
+    gestes:
+      - "Demandez à la personne ce qu'elle a ouvert ou téléchargé."
+      - "Rappelez de ne pas ouvrir les pièces jointes inattendues."
+    expert: "Si cela se répète."
+  technique:
+    resume: "Defender 1117 : action de nettoyage réussie."
+    verifications:
+      - "Fichier : {fichier}"

@@ -1,0 +1,40 @@
+[package]
+name = "nexlog-serveur"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "nexlog-serveur"
+path = "src/main.rs"
+
+[dependencies]
+nexlog-commun.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+toml.workspace = true
+flate2.workspace = true
+ring.workspace = true
+rustls.workspace = true
+rcgen = { workspace = true, features = ["x509-parser"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+regex-lite = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+argon2 = "0.6"
+base64 = "0.22"
+qrcodegen = "1.8"
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "signal"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service"] }
+axum = { version = "0.8", default-features = false, features = ["json", "query", "http1"] }
+http-body-util = "0.1"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "hostname"] }
+
+[build-dependencies]
+flate2.workspace = true
+
+[features]
+default = []

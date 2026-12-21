@@ -1,0 +1,38 @@
+title: Support USB inconnu
+id: NX-SYS-03
+status: stable
+description: Une clé ou un disque USB est branché pour la première fois dans l'entreprise.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.initial_access, attack.t1091]
+logsource: {product: nexlog}
+detection:
+  usb:
+    action: usb_branche
+  condition: usb
+level: low
+falsepositives:
+  - Clé personnelle d'un salarié ou d'un client
+nexlog:
+  score: 30
+  habitude: appareil
+  nouveau_seulement: true
+  facteurs: {serveur: 14, hors_horaires: 12, machine_importante: 6}
+  regrouper: [machine, appareil]
+  silence: 24h
+  iso27001: ["7.10", "8.16"]
+  fiche:
+    titre: "Une clé USB inconnue a été branchée sur {machine}"
+    question: "Est-ce vous qui avez branché une clé ou un disque USB sur {machine} ?"
+    passe: "Le {date}, un support USB jamais vu dans l'entreprise ({appareil}) a été branché sur {machine}."
+    pourquoi: "Une clé trouvée ou prêtée peut contenir un virus. Elle peut aussi servir à emporter des fichiers."
+    gestes:
+      - "Demandez à qui appartient cette clé."
+      - "Si personne ne la reconnaît, retirez-la et gardez-la pour votre prestataire."
+      - "N'ouvrez aucun fichier qui s'y trouve."
+    expert: "Si personne ne sait d'où vient la clé."
+  technique:
+    resume: "Stockage USB inédit (Windows : Partition/Diagnostic 1006 ; Linux : noyau)."
+    verifications:
+      - "Windows : HKLM\\SYSTEM\\CurrentControlSet\\Enum\\USBSTOR pour l'historique."
+      - "Analyser la clé sur une machine isolée."

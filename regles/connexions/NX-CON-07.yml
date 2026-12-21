@@ -1,0 +1,43 @@
+title: Utilisation d'un compte désactivé
+id: NX-CON-07
+status: stable
+description: Au moins 3 essais de connexion avec un compte désactivé ou expiré en 10 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.initial_access, attack.t1078]
+logsource: {product: nexlog}
+detection:
+  essai:
+    action: connexion_echec
+    motif: [compte désactivé, compte expiré]
+  condition: essai
+correlation:
+  type: event_count
+  group-by: [machine, compte]
+  timespan: 10m
+  condition: {gte: 3}
+level: medium
+falsepositives:
+  - Service ou tâche planifiée encore configuré avec le compte d'un ancien salarié
+nexlog:
+  score: 38
+  tactique: mots_de_passe
+  facteurs: {ip_externe: 10, hors_horaires: 8, volume: 5}
+  regrouper: [machine, compte]
+  silence: 24h
+  iso27001: ["5.16", "5.18", "8.16"]
+  fiche:
+    titre: "Quelqu'un utilise un ancien compte sur {machine}"
+    question: "Le compte « {compte} » appartient-il à une personne qui a quitté l'entreprise ?"
+    passe: "Le compte « {compte} », qui est désactivé, a été essayé {nombre} fois sur {machine}[[ depuis {origine}]]. L'accès a été refusé."
+    pourquoi: "Un ancien salarié, ou quelqu'un qui possède son mot de passe, essaie peut-être de revenir. Ce peut aussi être un logiciel mal réglé."
+    gestes:
+      - "Vérifiez à qui appartenait ce compte."
+      - "Laissez-le désactivé."
+      - "Demandez à votre prestataire si un logiciel l'utilise encore."
+    expert: "Si les essais viennent de l'extérieur ou se répètent chaque jour."
+  technique:
+    resume: "Échecs 4625 avec SubStatus 0xC0000072 (désactivé) ou 0xC0000193 (expiré)."
+    verifications:
+      - "Rechercher les services et tâches planifiées qui s'exécutent avec ce compte."
+      - "Identifier la source des essais."

@@ -1,0 +1,49 @@
+title: Script PowerShell caché
+id: NX-PRG-05
+status: stable
+description: PowerShell est lancé avec une commande dissimulée, un téléchargement direct ou une technique de contournement connue.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.execution, attack.t1059.001, attack.t1027]
+logsource: {product: nexlog}
+detection:
+  lancement:
+    action: programme_lance
+    processus: [powershell.exe, pwsh.exe]
+  code_cache:
+    commande|re: '(?i)\s[-/]e(c|n|nc|nco|ncod|ncode|ncoded|ncodedc|ncodedcommand)?\s+["'']?[a-z0-9+/=]{40,}'
+  fenetre_cachee:
+    commande|re: '(?i)[-/]w(in|indow|indowstyle)?\s+(hidden|1)\b'
+  telechargement:
+    commande|contains: ['downloadstring', 'downloadfile', 'downloaddata', 'invoke-webrequest', 'iwr ', 'start-bitstransfer', 'net.webclient', 'invoke-restmethod']
+  execution:
+    commande|contains: ['iex', 'invoke-expression', 'frombase64string', 'reflection.assembly']
+  bloc:
+    action: script_suspect
+    commande|contains: ['amsiutils', 'amsiinitfailed', 'invoke-mimikatz', 'virtualalloc', 'invoke-shellcode', 'powerview', 'invoke-bloodhound', 'sharphound', 'rubeus']
+  condition: bloc or (lancement and ((code_cache and fenetre_cachee) or (code_cache and telechargement) or (fenetre_cachee and telechargement) or (telechargement and execution)))
+level: high
+falsepositives:
+  - Outils de télégestion qui encodent leurs commandes
+nexlog:
+  score: 74
+  facteurs: {hors_horaires: 6, serveur: 4}
+  regrouper: [machine, compte]
+  silence: 2h
+  iso27001: ["8.7", "8.16"]
+  fiche:
+    titre: "Un script caché s'est lancé sur {machine}"
+    passe: "Le {date}, un script a démarré sur {machine}[[ avec le compte « {compte} »]] en cachant ce qu'il fait."
+    pourquoi: "Un logiciel honnête n'a pas besoin de se cacher. C'est souvent le premier signe d'un virus reçu par e-mail ou téléchargé par erreur."
+    gestes:
+      - "Demandez à la personne si elle vient d'ouvrir une pièce jointe ou un lien."
+      - "Débranchez {machine} du réseau, sans l'éteindre."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement, sauf si votre prestataire intervient en ce moment."
+  technique:
+    resume: "PowerShell encodé, fenêtre masquée ou téléchargement exécuté en mémoire (4688, 4104)."
+    verifications:
+      - "Commande : {commande}"
+      - "Programme à l'origine : {parent}"
+      - "Décoder la commande : [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('…'))"
+      - "Relever les adresses contactées et chercher les mêmes sur les autres postes."

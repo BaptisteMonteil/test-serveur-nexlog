@@ -1,0 +1,40 @@
+title: Première connexion depuis un nouvel endroit sur Internet
+id: NX-CON-06
+status: stable
+description: Un compte se connecte pour la première fois depuis cette plage d'adresses Internet.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.initial_access, attack.t1078, attack.t1133]
+logsource: {product: nexlog}
+detection:
+  session:
+    action: connexion_ok
+    reseau: internet
+  condition: session
+level: medium
+falsepositives:
+  - Télétravail, déplacement, changement de box Internet
+nexlog:
+  score: 47
+  tactique: acces
+  habitude: connexion
+  nouveau_seulement: true
+  facteurs: {hors_horaires: 10, compte_admin: 10, machine_importante: 5}
+  regrouper: [machine, compte]
+  silence: 12h
+  iso27001: ["5.15", "8.5", "8.16"]
+  fiche:
+    titre: "Nouvelle connexion à {machine} depuis Internet"
+    question: "« {compte} » s'est-il connecté à {machine} depuis l'extérieur le {date} ?"
+    passe: "Le compte « {compte} » s'est connecté à {machine} depuis un endroit que Nexlog n'avait jamais vu[[ : {origine}]]."
+    pourquoi: "C'est normal en télétravail ou en déplacement. C'est aussi ce qui se passe quand un mot de passe volé est utilisé par quelqu'un d'autre."
+    gestes:
+      - "Demandez à la personne si elle s'est connectée de chez elle ou en déplacement."
+      - "Si ce n'est pas le cas, changez son mot de passe tout de suite."
+      - "Répondez à cette alerte : Nexlog retiendra cet endroit s'il est normal."
+    expert: "Si la personne n'était pas connectée à ce moment-là."
+  technique:
+    resume: "Authentification réussie depuis une plage d'adresses publiques jamais observée pour ce compte."
+    verifications:
+      - "Localiser l'adresse et son opérateur (whois) ; un hébergeur ou un VPN commercial est plus suspect qu'un fournisseur d'accès."
+      - "Vérifier si la machine doit réellement être joignable depuis Internet ; préférer un VPN."

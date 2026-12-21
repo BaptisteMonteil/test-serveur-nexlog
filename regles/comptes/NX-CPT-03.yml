@@ -1,0 +1,36 @@
+title: Compte caché avec les pleins pouvoirs
+id: NX-CPT-03
+status: stable
+description: Un compte autre que root possède l'identifiant 0 sur une machine Linux.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1136.001, attack.t1098]
+logsource: {product: nexlog}
+detection:
+  root:
+    action: compte_root_cree
+  condition: root
+level: critical
+falsepositives:
+  - Aucun connu sur un système correctement administré
+nexlog:
+  score: 92
+  toujours: true
+  regrouper: [machine, cible]
+  silence: 24h
+  iso27001: ["5.16", "8.2", "8.16"]
+  fiche:
+    titre: "Un compte caché contrôle peut-être {machine}"
+    passe: "Le compte « {cible} » a reçu les pleins pouvoirs sur {machine}, comme s'il était l'administrateur principal. Aucune utilisation normale ne demande cela."
+    pourquoi: "C'est une porte dérobée classique : même si vous changez tous les mots de passe, ce compte permet de revenir et de tout contrôler."
+    gestes:
+      - "Ne touchez à rien sur {machine}."
+      - "Débranchez son câble réseau si vous pouvez le faire sans l'éteindre."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement."
+  technique:
+    resume: "Deuxième compte avec UID 0 dans /etc/passwd."
+    verifications:
+      - "awk -F: '$3==0' /etc/passwd"
+      - "Rechercher la modification de /etc/passwd dans la chronologie et la session qui l'a précédée."
+      - "Considérer la machine comme compromise : image disque, puis réinstallation."

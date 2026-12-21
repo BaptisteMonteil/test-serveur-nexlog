@@ -1,0 +1,41 @@
+title: Mots de passe essayés sur la console Nexlog
+id: NX-NEX-01
+status: stable
+description: Au moins 8 échecs de connexion à la console en 10 minutes depuis la même adresse.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1110]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: console_echec
+  condition: echec
+correlation:
+  type: event_count
+  group-by: [machine, ip]
+  timespan: 10m
+  condition: {gte: 8}
+level: high
+falsepositives:
+  - Mot de passe oublié
+nexlog:
+  score: 57
+  facteurs: {ip_externe: 20, hors_horaires: 10, volume: 10}
+  regrouper: [ip]
+  silence: 2h
+  iso27001: ["8.5", "8.15", "8.16"]
+  fiche:
+    titre: "Quelqu'un essaie d'entrer dans la console Nexlog"
+    question: "Quelqu'un chez vous a-t-il oublié son mot de passe Nexlog ?"
+    passe: "En {duree}, {nombre} mots de passe incorrects ont été essayés sur la console Nexlog[[ depuis {origine}]]."
+    pourquoi: "La console permet de voir et de classer les alertes. Un pirate qui y accède pourrait cacher ses traces."
+    gestes:
+      - "Demandez à vos collègues si l'un d'eux s'est trompé."
+      - "Repérez l'appareil qui porte cette adresse."
+      - "Changez votre mot de passe Nexlog et activez la double authentification."
+    expert: "Aujourd'hui si personne n'est à l'origine de ces essais."
+  technique:
+    resume: "Force brute contre l'interface d'administration de Nexlog."
+    verifications:
+      - "Restreindre l'accès à la console à quelques adresses (pare-feu)."
+      - "Page Réglages, Activité : connexions réussies récentes."

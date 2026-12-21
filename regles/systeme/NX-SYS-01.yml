@@ -1,0 +1,38 @@
+title: Réglage sensible modifié
+id: NX-SYS-01
+status: stable
+description: Un fichier Linux qui règle les accès ou les tâches automatiques a changé en dehors d'une mise à jour.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1053.003, attack.t1543.002, attack.t1556.003]
+logsource: {product: nexlog}
+detection:
+  fichier:
+    action: fichier_modifie
+    groupe: [accès à distance, "droits d'administrateur", tâches automatiques, services, authentification]
+  condition: fichier
+level: medium
+falsepositives:
+  - Changement de réglage par un administrateur
+  - Mise à jour ou installation d'un paquet
+nexlog:
+  score: 43
+  facteurs: {mise_a_jour: -30, admin_present: -14, hors_horaires: 10}
+  regrouper: [machine, groupe]
+  silence: 2h
+  iso27001: ["8.9", "8.16", "8.32"]
+  fiche:
+    titre: "Un réglage sensible de {machine} a changé"
+    question: "Votre prestataire a-t-il modifié les réglages de {machine} ?"
+    passe: "Le {date}, un fichier important de {machine} a changé : {fichier}. Il concerne : {groupe}."
+    pourquoi: "Ces réglages décident qui peut entrer sur la machine et ce qu'elle lance toute seule. Un changement non prévu mérite une explication."
+    gestes:
+      - "Demandez à votre prestataire si ce changement vient de lui."
+      - "Sinon, transmettez-lui cette alerte aujourd'hui."
+    expert: "Aujourd'hui si personne n'est à l'origine du changement."
+  technique:
+    resume: "Contrôle d'intégrité : contenu, propriétaire ou droits modifiés hors mise à jour de paquets."
+    verifications:
+      - "Fichier : {fichier} (changement : {motif})"
+      - "Comparer avec la sauvegarde ou le paquet d'origine (dpkg -V, rpm -V)."
+      - "Relever la session root active à cette heure."

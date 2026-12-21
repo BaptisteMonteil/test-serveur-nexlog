@@ -1,0 +1,36 @@
+title: Surveillance de Windows réduite
+id: NX-PRO-06
+status: stable
+description: La stratégie d'audit a été modifiée pour enregistrer moins d'événements.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1562.002]
+logsource: {product: nexlog}
+detection:
+  audit:
+    action: audit_modifie
+    motif: surveillance réduite
+  condition: audit
+level: medium
+falsepositives:
+  - Application d'une nouvelle stratégie de groupe
+nexlog:
+  score: 56
+  facteurs: {hors_horaires: 10, admin_habituel: -6, serveur: 4}
+  regrouper: [machine]
+  silence: 6h
+  iso27001: ["8.15", "8.16"]
+  fiche:
+    titre: "{machine} enregistre moins d'informations qu'avant"
+    question: "Votre prestataire a-t-il changé les réglages de sécurité de {machine} ?"
+    passe: "Le {date}, les réglages de {machine} ont été modifiés[[ par « {compte} »]] : certains événements de sécurité ne seront plus enregistrés."
+    pourquoi: "Moins de traces, c'est moins de chances de repérer un problème. Un pirate peut le faire pour agir discrètement."
+    gestes:
+      - "Demandez à votre prestataire si ce changement vient de lui."
+      - "Sinon, demandez-lui de rétablir les réglages."
+    expert: "Aujourd'hui si personne n'est à l'origine du changement."
+  technique:
+    resume: "Événement 4719 avec retrait d'un type d'audit."
+    verifications:
+      - "auditpol /get /category:*"
+      - "Réappliquer les réglages Nexlog : relancer l'installation de l'agent avec la même commande."

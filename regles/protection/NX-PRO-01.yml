@@ -1,0 +1,40 @@
+title: Journal de sécurité effacé
+id: NX-PRO-01
+status: stable
+description: Le journal Sécurité ou Système de Windows est vidé, ou les journaux Linux sont supprimés à la main.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1070.001, attack.t1070.002]
+logsource: {product: nexlog}
+detection:
+  windows:
+    action: journal_efface
+    fichier: [Security, System]
+  linux:
+    action: elevation_ok
+    commande|re: '((rm|shred|truncate|unlink)\b.*/var/log/(journal|auth|secure|syslog|wtmp|btmp|audit)|journalctl.*--vacuum-(time|size)=[01][a-zA-Z]?\b|history\s+-c)'
+  condition: windows or linux
+level: high
+falsepositives:
+  - Remise à zéro volontaire d'une machine de test
+nexlog:
+  score: 82
+  toujours: true
+  regrouper: [machine]
+  silence: 2h
+  iso27001: ["8.15", "8.16"]
+  fiche:
+    titre: "Les traces d'activité de {machine} ont été effacées"
+    passe: "Le {date}, le journal qui garde la trace de tout ce qui se passe sur {machine} a été vidé[[ par le compte « {compte} »]]."
+    pourquoi: "Personne n'a besoin d'effacer ce journal en temps normal. Un pirate le fait pour cacher ce qu'il vient de faire. Nexlog en a gardé une copie."
+    gestes:
+      - "Ne touchez plus à {machine} et ne l'éteignez pas."
+      - "Demandez à votre prestataire s'il est à l'origine de cet effacement."
+      - "Débranchez-la du réseau si ce n'est pas lui."
+    expert: "Immédiatement : votre prestataire est déjà prévenu."
+  technique:
+    resume: "Événements 1102/104, ou suppression de /var/log par sudo."
+    verifications:
+      - "Les événements reçus avant l'effacement sont conservés par Nexlog : page Journaux, filtre par machine."
+      - "Examiner l'heure qui précède : connexions, comptes créés, programmes lancés."
+      - "[[Commande : {commande}]]"

@@ -1,0 +1,55 @@
+title: Outil de Windows détourné
+id: NX-PRG-07
+status: stable
+description: Un programme de Windows sert à télécharger ou à exécuter du code, un usage presque toujours malveillant.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.defense_evasion, attack.t1218, attack.t1105]
+logsource: {product: nexlog}
+detection:
+  certutil:
+    action: programme_lance
+    processus: certutil.exe
+    commande|contains: ['urlcache', 'verifyctl', '-decode ', '/decode ']
+  mshta:
+    action: programme_lance
+    processus: mshta.exe
+    commande|contains: ['http:', 'https:', 'javascript:', 'vbscript:']
+  bits:
+    action: programme_lance
+    processus: bitsadmin.exe
+    commande|contains: ['/transfer', '/addfile']
+  regsvr:
+    action: programme_lance
+    processus: regsvr32.exe
+    commande|contains: ['/i:http', 'scrobj.dll']
+  rundll:
+    action: programme_lance
+    processus: rundll32.exe
+    commande|contains: ['javascript:', 'http:', 'https:']
+  condition: 1 of them
+level: high
+falsepositives:
+  - Script d'installation ancien utilisant certutil ou bitsadmin
+nexlog:
+  score: 73
+  tactique: execution
+  facteurs: {hors_horaires: 6}
+  regrouper: [machine, processus]
+  silence: 2h
+  iso27001: ["8.7", "8.16", "8.18"]
+  fiche:
+    titre: "Un outil de Windows a été détourné sur {machine}"
+    passe: "Le {date}, un outil normal de Windows ({processus}) a servi à récupérer ou à lancer un programme depuis Internet sur {machine}[[, avec le compte « {compte} »]]."
+    pourquoi: "Les pirates utilisent les outils déjà présents sur l'ordinateur pour ne pas éveiller l'attention de l'antivirus."
+    gestes:
+      - "Demandez à la personne si elle vient d'ouvrir un fichier ou un lien inhabituel."
+      - "Débranchez {machine} du réseau, sans l'éteindre."
+      - "Attendez l'appel de votre prestataire : il est prévenu."
+    expert: "Immédiatement, sauf si votre prestataire intervient en ce moment."
+  technique:
+    resume: "Binaire système légitime utilisé pour un téléchargement ou une exécution indirecte (LOLBin)."
+    verifications:
+      - "Commande : {commande}"
+      - "Programme à l'origine : {parent}"
+      - "Récupérer le fichier téléchargé et en calculer l'empreinte."

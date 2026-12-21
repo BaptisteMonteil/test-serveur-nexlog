@@ -1,0 +1,36 @@
+title: Première utilisation des droits d'administrateur
+id: NX-DRO-03
+status: stable
+description: Un compte utilise sudo ou su pour la première fois sur cette machine.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.privilege_escalation, attack.t1548.003]
+logsource: {product: nexlog}
+detection:
+  usage:
+    action: elevation_ok
+  condition: usage
+level: low
+falsepositives:
+  - Nouvel administrateur
+nexlog:
+  score: 29
+  habitude: elevation
+  nouveau_seulement: true
+  facteurs: {hors_horaires: 8}
+  regrouper: [machine, compte]
+  silence: 24h
+  iso27001: ["8.2", "8.16"]
+  fiche:
+    titre: "« {compte} » administre {machine} pour la première fois"
+    question: "« {compte} » est-il censé administrer {machine} ?"
+    passe: "Le compte « {compte} » a utilisé les droits d'administrateur sur {machine}. Nexlog ne l'avait jamais vu faire."
+    pourquoi: "C'est normal pour un nouvel administrateur. Nexlog le note pour que rien ne passe inaperçu."
+    gestes:
+      - "Vérifiez que cette personne doit bien administrer cette machine."
+      - "Sinon, demandez à votre prestataire de retirer ces droits."
+    expert: "Si vous ne connaissez pas la personne derrière ce compte."
+  technique:
+    resume: "Première élévation de privilèges observée pour ce couple compte/machine."
+    verifications:
+      - "Commande exécutée : {commande}"

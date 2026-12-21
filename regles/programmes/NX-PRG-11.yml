@@ -1,0 +1,43 @@
+title: Repérage du réseau
+id: NX-PRG-11
+status: stable
+description: Au moins 4 commandes de repérage différentes lancées par le même compte en 5 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.discovery, attack.t1087, attack.t1033, attack.t1016]
+logsource: {product: nexlog}
+detection:
+  commande:
+    action: programme_lance
+    processus: [whoami.exe, net.exe, net1.exe, nltest.exe, ipconfig.exe, systeminfo.exe, tasklist.exe, quser.exe, qwinsta.exe, netstat.exe, arp.exe, dsquery.exe, nslookup.exe, route.exe]
+  systeme:
+    compte_systeme: oui
+  condition: commande and not systeme
+correlation:
+  type: value_count
+  group-by: [machine, compte]
+  timespan: 5m
+  condition: {field: processus, gte: 4}
+level: medium
+falsepositives:
+  - Technicien qui dépanne une machine
+nexlog:
+  score: 43
+  facteurs: {admin_habituel: -16, hors_horaires: 12, volume: 6}
+  regrouper: [machine, compte]
+  silence: 4h
+  iso27001: ["8.16"]
+  fiche:
+    titre: "Quelqu'un explore {machine} avec des commandes techniques"
+    question: "Votre prestataire dépanne-t-il {machine} en ce moment ?"
+    passe: "En {duree}, le compte « {compte} » a lancé {distincts} commandes différentes qui décrivent {machine} et votre réseau."
+    pourquoi: "Un technicien fait cela pour dépanner. Un pirate fait la même chose en arrivant, pour comprendre où il est et où aller ensuite."
+    gestes:
+      - "Demandez à votre prestataire s'il intervient sur {machine}."
+      - "Si ce n'est pas lui, demandez à la personne qui utilise ce compte."
+      - "Sans explication, débranchez la machine du réseau."
+    expert: "Aujourd'hui si personne ne reconnaît ces commandes."
+  technique:
+    resume: "Rafale de commandes de découverte (4688)."
+    verifications:
+      - "Relire les commandes dans la chronologie, puis chercher une élévation ou une connexion sortante juste après."

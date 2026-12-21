@@ -1,0 +1,37 @@
+title: Attaque qui se propage
+id: NX-COR-02
+status: stable
+description: Le même compte ou la même adresse déclenche des signaux sur au moins 3 machines.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: []
+logsource: {product: nexlog}
+detection:
+  jamais:
+    message|exists: false
+    action: test_installation
+    code: 1
+  condition: jamais
+level: critical
+falsepositives:
+  - Déploiement d'un logiciel sur plusieurs postes par le prestataire
+nexlog:
+  score: 82
+  tactique: propagation
+  toujours: true
+  iso27001: ["5.25", "5.26", "8.16"]
+  fiche:
+    titre: "Un même problème touche plusieurs de vos machines"
+    passe: "Le même comportement suspect a été vu sur {nombre} machines : {machines}."
+    pourquoi: "Quand un problème passe d'une machine à l'autre, il peut atteindre toute l'entreprise en quelques heures."
+    gestes:
+      - "Débranchez du réseau les machines citées, sans les éteindre."
+      - "Débranchez vos disques de sauvegarde."
+      - "Attendez l'appel de votre prestataire : il a reçu le dossier complet."
+    expert: "Immédiatement."
+  technique:
+    resume: "Même entité (compte ou adresse) présente dans des signaux de plusieurs machines."
+    verifications:
+      - "Bloquer le compte ou l'adresse en cause[[ : {compte}]][[ {ip}]]."
+      - "Segmenter le réseau le temps de l'enquête."
+      - "Identifier la première machine touchée dans la chronologie."

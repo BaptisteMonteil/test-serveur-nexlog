@@ -1,0 +1,41 @@
+title: Tâche automatique suspecte
+id: NX-PRG-03
+status: stable
+description: Une tâche planifiée est créée avec une commande typique d'un logiciel malveillant.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1053.005]
+logsource: {product: nexlog}
+detection:
+  tache:
+    action: tache_creee
+  commande:
+    commande|contains: ['-enc', '-w hidden', '-windowstyle hidden', 'downloadstring', 'frombase64', 'mshta', 'regsvr32', 'certutil', 'bitsadmin', '\Temp\', '\Users\Public\', '\Downloads\', 'http://', 'https://']
+  interprete:
+    commande|re: '(?i)(powershell|pwsh|wscript|cscript|cmd)(\.exe)?\b.*(\\appdata\\|\.vbs|\.js\b|\.hta|\.bat)'
+  condition: tache and (commande or interprete)
+level: high
+falsepositives:
+  - Script de sauvegarde ou de maintenance maison
+nexlog:
+  score: 71
+  facteurs: {admin_habituel: -10, hors_horaires: 5, serveur: 5}
+  regrouper: [machine, service]
+  silence: 2h
+  iso27001: ["8.7", "8.16", "8.19"]
+  fiche:
+    titre: "Une tâche automatique suspecte a été créée sur {machine}"
+    question: "Votre prestataire vient-il de mettre en place une tâche automatique sur {machine} ?"
+    passe: "La tâche « {service} » a été créée sur {machine}[[ par « {compte} »]]. Elle lance un programme en cachette, à intervalle régulier ou au démarrage."
+    pourquoi: "C'est un moyen très utilisé pour qu'un virus se relance tout seul. Certains scripts de sauvegarde font la même chose, mais ils sont prévus."
+    gestes:
+      - "Demandez à votre prestataire si cette tâche vient de lui."
+      - "N'ouvrez pas de document sensible sur {machine} en attendant sa réponse."
+      - "Débranchez-la du réseau si personne ne reconnaît la tâche."
+    expert: "Immédiatement si la tâche n'est pas prévue."
+  technique:
+    resume: "Tâche planifiée (4698) lançant un interpréteur, un téléchargement ou un fichier d'un dossier inscriptible par tous."
+    verifications:
+      - "Commande de la tâche : {commande}"
+      - "schtasks /query /tn \"{service}\" /v /fo list"
+      - "Récupérer le fichier lancé avant de supprimer la tâche."

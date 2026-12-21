@@ -1,0 +1,47 @@
+title: Mots de passe essayés en série depuis le réseau
+id: NX-CON-01
+status: stable
+description: Au moins 10 échecs de connexion depuis la même adresse interne (ou sur place) en 5 minutes.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.credential_access, attack.t1110.001]
+logsource: {product: nexlog}
+detection:
+  echec:
+    action: connexion_echec
+  internet:
+    reseau: internet
+  condition: echec and not internet
+correlation:
+  type: event_count
+  group-by: [machine, ip]
+  timespan: 5m
+  condition: {gte: 10}
+level: medium
+falsepositives:
+  - Mot de passe changé, mais resté enregistré sur un téléphone, une imprimante ou un lecteur réseau
+  - Retour de congés
+nexlog:
+  score: 44
+  habitude: connexion
+  facteurs: {habituel: -17, connexion_locale: -20, compte_admin: 8, volume: 14, hors_horaires: 8, comptes_inexistants: -4}
+  regrouper: [machine, ip]
+  silence: 2h
+  iso27001: ["8.5", "8.15", "8.16"]
+  fiche:
+    titre: "Quelqu'un essaie de deviner un mot de passe sur {machine}"
+    question: "Avez-vous, vous ou un collègue, du mal à vous connecter à {machine} en ce moment ?"
+    passe: "En {duree}, {nombre} mots de passe incorrects ont été essayés sur {machine}[[ depuis {origine}]].[[ Compte visé : {comptes}.]]"
+    pourquoi: "Souvent, c'est un mot de passe qui a changé et qui est resté enregistré quelque part. Mais c'est aussi la façon la plus simple d'entrer dans une entreprise : essayer jusqu'à trouver."
+    gestes:
+      - "Demandez à la personne concernée si elle a oublié ou changé son mot de passe."
+      - "Vérifiez les téléphones, imprimantes et lecteurs réseau qui utilisent ce compte."
+      - "Si personne ne l'explique, changez le mot de passe du compte depuis un autre ordinateur."
+    expert: "Si les essais continuent après une heure, ou si personne ne reconnaît l'appareil."
+  technique:
+    resume: "Seuil d'échecs d'authentification dépassé depuis une source interne (Windows 4625/4771, sshd, PAM)."
+    verifications:
+      - "Identifier l'appareil à l'origine des essais (bail DHCP, table ARP, nom de station dans l'événement 4625)."
+      - "Lire le motif d'échec : « mot de passe incorrect » sur un seul compte évoque un mot de passe enregistré périmé ; plusieurs comptes évoquent une attaque."
+      - "Windows : gestionnaire d'identification (rundll32 keymgr.dll,KRShowKeyMgr), tâches planifiées et services lancés avec ce compte."
+      - "Chercher une connexion réussie depuis la même adresse juste après les échecs."

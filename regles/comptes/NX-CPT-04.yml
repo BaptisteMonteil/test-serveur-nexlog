@@ -1,0 +1,37 @@
+title: Clé d'accès à distance ajoutée
+id: NX-CPT-04
+status: stable
+description: Une clé SSH a été ajoutée à un fichier authorized_keys.
+author: Équipe Nexlog
+date: 2026-12-22
+tags: [attack.persistence, attack.t1098.004]
+logsource: {product: nexlog}
+detection:
+  cle:
+    action: cle_ssh_ajoutee
+  condition: cle
+level: medium
+falsepositives:
+  - Nouvel ordinateur d'un administrateur
+  - Outil de déploiement ou de sauvegarde
+nexlog:
+  score: 52
+  facteurs: {hors_horaires: 12, compte_admin: 6, admin_present: -14, mise_a_jour: -10}
+  regrouper: [machine, cible]
+  silence: 1h
+  iso27001: ["5.17", "8.2", "8.16"]
+  fiche:
+    titre: "Un nouvel accès à distance a été ajouté sur {machine}"
+    question: "Votre prestataire a-t-il ajouté un accès à distance sur {machine} ?"
+    passe: "Une clé d'accès a été ajoutée au compte « {cible} » de {machine}[[ (nom de la clé : {appareil})]]. Celui qui possède cette clé peut entrer sans mot de passe."
+    pourquoi: "Les administrateurs utilisent ces clés tous les jours. Un pirate aussi : une clé ajoutée discrètement lui permet de revenir quand il veut."
+    gestes:
+      - "Demandez à votre prestataire s'il vient d'ajouter cet accès."
+      - "Si ce n'est pas lui, demandez-lui de retirer la clé."
+      - "Répondez à cette alerte pour garder une trace."
+    expert: "Aujourd'hui si votre prestataire ne reconnaît pas la clé."
+  technique:
+    resume: "Ligne ajoutée dans authorized_keys, repérée par le contrôle d'intégrité."
+    verifications:
+      - "Comparer la clé avec votre inventaire (ssh-keygen -lf <fichier>)."
+      - "Retirer la ligne inconnue et lister les connexions « publickey » du compte."
