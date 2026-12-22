@@ -667,8 +667,11 @@ impl Moteur {
             // Pendant l'apprentissage, tout est nouveau : ce qui repose sur les
             // habitudes est moins fiable. Les règles sans habitude ne changent pas.
             Facteur::Apprentissage => apprend && r.habitude.is_some(),
+            // Seulement ce que notre programme d'installation fait lui-même : régler
+            // l'audit, créer son service et son compte. Rien d'autre n'est excusé.
             Facteur::InstallationNexlog => {
-                matches!(r.tactique, Tactique::Dissimulation | Tactique::Persistance)
+                let a_nous = |t: &str| t.to_ascii_lowercase().contains("nexlog");
+                (e.action == Action::AuditModifie || a_nous(&e.service) || a_nous(&e.cible))
                     && agent.map(|a| (e.ts - a.cree).abs() < 15 * MINUTE).unwrap_or(false)
             }
         }
