@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 10 870 885"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="46 14 884 881"><defs>
 <linearGradient id="t" x1="0.1" y1="0" x2="0.75" y2="1"><stop offset="0" stop-color="#1f4a99"/><stop offset=".45" stop-color="#1b4390"/><stop offset="1" stop-color="#0f2a66"/></linearGradient>
 <linearGradient id="d" x1="0" y1="0" x2="1" y2=".9"><stop offset="0" stop-color="#17367a"/><stop offset=".55" stop-color="#2057b8"/><stop offset="1" stop-color="#17428f"/></linearGradient>
 <linearGradient id="a" x1=".9" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17428f"/><stop offset=".45" stop-color="#1e5bcb"/><stop offset="1" stop-color="#2468dd"/></linearGradient>
@@ -21,6 +21,6 @@
 <circle cx="297" cy="455" r="12" fill="#fff"/><ellipse cx="530" cy="381" rx="83" ry="86" fill="#132c61"/>
 <ellipse cx="530" cy="385" rx="81" ry="85" fill="url(#i)"/>
 <ellipse cx="527" cy="384" rx="41" ry="45" fill="#07163d"/>
-<circle cx="542" cy="361" r="14" fill="#fff"/><path d="M386 461C400 458 420 463 434 474C432 500 426 532 415 557C394 542 372 518 366 493C368 478 376 466 386 461Z" fill="url(#c)"/><path d="M690 585C778 588 852 664 895 756V895H612C566 850 540 796 541 730C546 640 606 586 690 585Z" fill="url(#v)"/>
-<path d="M895 790C826 736 736 738 700 792C676 830 690 868 716 895H895Z" fill="#17397f"/>
-<path d="M895 790C840 768 780 772 750 812C730 842 742 872 764 895H895Z" fill="#0f2a66" opacity=".75"/><g><circle cx="806" cy="150" r="92" fill="#f59e0b"/><path d="M806 98v58" stroke="#0f1b3d" stroke-width="26" stroke-linecap="round"/><circle cx="806" cy="200" r="15" fill="#0f1b3d"/></g></svg>
+<circle cx="542" cy="361" r="14" fill="#fff"/><path d="M386 461C400 458 420 463 434 474C432 500 426 532 415 557C394 542 372 518 366 493C368 478 376 466 386 461Z" fill="url(#c)"/><path d="M690 585C778 588 852 662 891 750C911 796 921 846 922 895H612C566 850 540 796 541 730C546 640 606 586 690 585Z" fill="url(#v)"/>
+<path d="M909 800C838 740 738 738 700 792C676 830 690 868 716 895H922C921 862 917 830 909 800Z" fill="#17397f"/>
+<path d="M909 800C846 770 780 772 750 812C730 842 742 872 764 895H922C921 862 917 830 909 800Z" fill="#0f2a66" opacity=".75"/><g><circle cx="806" cy="150" r="92" fill="#f59e0b"/><path d="M806 98v58" stroke="#0f1b3d" stroke-width="26" stroke-linecap="round"/><circle cx="806" cy="200" r="15" fill="#0f1b3d"/></g></svg>

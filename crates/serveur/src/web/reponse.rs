@@ -46,7 +46,7 @@ fn alerte_du_lien(c: &Connection, jeton: &str) -> Result<i64, Echec> {
 
 fn gabarit(titre: &str, corps: &str) -> Response {
     let t = format!(
-        r#"<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{} – Nexlog</title><link rel="icon" href="/images/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head><body class="page-simple"><main class="reponse"><img class="reponse-logo" src="/images/logo.svg" alt="Nexlog" width="168" height="44">{corps}</main></body></html>"#,
+        r#"<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{} – Nexlog</title><link rel="icon" href="/images/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head><body class="page-simple"><main class="reponse"><img class="reponse-logo" src="/images/logo.svg" alt="Nexlog" width="156" height="44">{corps}</main></body></html>"#,
         html(titre)
     );
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], t).into_response()

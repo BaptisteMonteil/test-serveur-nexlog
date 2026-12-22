@@ -52,18 +52,25 @@ pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
             let Some(suivant) = horloge::jour_suivant(&j) else { break };
             let fin = horloge::debut_jour(&suivant).unwrap_or(debut + JOUR);
             let mut x = entonnoir(c, debut, fin)?;
-            x["jour"] = json!(j);
+            let (r, o): (i64, i64) = c
+                .prepare_cached("SELECT COALESCE(SUM(niveau=2),0),COALESCE(SUM(niveau=1),0) FROM alertes WHERE cree>=?1 AND cree<?2")?
+                .query_row([debut, fin], |l| Ok((l.get(0)?, l.get(1)?)))?;
+            (x["jour"], x["rouges"], x["oranges"]) = (json!(j), json!(r), json!(o));
             jours.push(x);
             j = suivant;
         }
 
         let mut parc = json!({ "total": 0, "active": 0, "eteinte": 0, "absente": 0, "muette": 0, "arretee": 0 });
+        let mut a_voir: Vec<Value> = vec![];
         let mut plus_recente = 0;
-        let mut r = c.prepare("SELECT role,vu,arret,muet,cree FROM agents WHERE retire=0 AND machine<>?1")?;
+        let mut r = c.prepare("SELECT role,vu,arret,muet,cree,id FROM agents WHERE retire=0 AND machine<>?1 ORDER BY importante DESC, vu DESC")?;
         let mut l = r.query([MACHINE_CONSOLE])?;
         while let Some(x) = l.next()? {
             let (role, arret): (String, String) = (x.get(0)?, x.get(2)?);
-            let (cle, _) = etat_machine(&role, x.get(1)?, &arret, x.get(3)?, t);
+            let (cle, phrase) = etat_machine(&role, x.get(1)?, &arret, x.get(3)?, t);
+            if matches!(cle, "muette" | "arretee") && a_voir.len() < 4 {
+                a_voir.push(json!({ "nom": noms.get(&x.get(5)?), "etat": cle, "phrase": phrase }));
+            }
             parc[cle] = json!(parc[cle].as_i64().unwrap_or(0) + 1);
             parc["total"] = json!(parc["total"].as_i64().unwrap_or(0) + 1);
             plus_recente = plus_recente.max(x.get(4)?);
@@ -80,7 +87,7 @@ pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
             "situation": if rouges > 0 { "urgent" } else if oranges > 0 { "question" } else { "calme" },
             "rouges": rouges, "oranges": oranges, "alertes": premieres,
             "entonnoir": { "jour": entonnoir(c, t - 24 * HEURE, t + HEURE)?, "semaine": entonnoir(c, t - 7 * JOUR, t + HEURE)? },
-            "jours": jours, "machines": parc,
+            "jours": jours, "machines": parc, "machines_a_voir": a_voir,
             "apprentissage": if plus_recente > 0 && fin_apprentissage > t { json!(fin_apprentissage) } else { Value::Null },
             "intervention": intervention.map(|(m, x)| json!({ "motif": m, "expire": x })),
             "systeme": {

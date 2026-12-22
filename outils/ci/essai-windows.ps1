@@ -70,8 +70,11 @@ Start-Sleep 12
 $m = (Api GET '/api/machines').machines
 Noter ($m | ConvertTo-Json -Depth 6)
 Verifier "machine visible dans Nexlog" (@($m).Count -ge 1)
+Noter ("ProductType {0}, InstallationType {1}" -f (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions).ProductType, (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').InstallationType)
+Verifier "reconnue comme serveur" ($m[0].role -eq 'serveur')
 
 # --- Actions suspectes -----------------------------------------------------------
+$ErrorActionPreference = 'Continue' # ces commandes échouent exprès
 Noter 'Mots de passe erronés'
 1..12 | ForEach-Object { & net.exe use \\127.0.0.1\IPC$ /user:direction "faux$_" 2>&1 | Out-Null }
 Noter 'Nouveau compte administrateur'
@@ -95,6 +98,7 @@ Noter 'Effacement du journal'
 wevtutil.exe cl Security
 Start-Sleep 20
 
+$ErrorActionPreference = 'Stop'
 $a = Api GET '/api/alertes?vue=toutes'
 foreach ($x in $a.alertes) { Noter ("{0,-7} {1,3} {2,-10} {3}" -f $x.niveau, $x.score, $x.regle, $x.titre) }
 ($a | ConvertTo-Json -Depth 8) | Set-Content "$Resultats\alertes.json" -Encoding UTF8

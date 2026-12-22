@@ -34,7 +34,8 @@ pub fn identifiant() -> String {
 }
 
 pub fn est_serveur() -> bool {
-    ouvrir(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\ProductOptions").and_then(|k| k.texte("ProductType")).map(|t| t != "WinNT").unwrap_or(false)
+    // « Client » sur un poste, « Server » ou « Server Core » sur un serveur.
+    ouvrir(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion").and_then(|k| k.texte("InstallationType")).is_some_and(|t| t.starts_with("Server"))
 }
 
 /// Nom d'un compte ou d'un groupe à partir de son identifiant (SID).
