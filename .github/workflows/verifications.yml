@@ -31,6 +31,11 @@ jobs:
         run: cargo test --locked --profile essai
       - name: Règles
         run: cargo run --locked --profile essai -p nexlog-serveur -- regles regles
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dépendances sans faille connue
+        run: cargo audit
       - name: Scripts
         run: shellcheck -S warning installation/*.sh outils/*.sh outils/ci/*.sh
 

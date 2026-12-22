@@ -53,8 +53,9 @@ pub fn commandes(e: &Etat, hote: &str, jeton: &str) -> Result<(String, String), 
     // Le certificat n'est pas reconnu par la machine, mais son empreinte est
     // vérifiée : la commande ne peut pas être détournée vers un autre serveur.
     let linux = format!("curl -fsSk --pinnedpubkey 'sha256//{cle}' {web}/installation/agent-linux.sh | sudo sh -s -- {jeton}");
+    // PowerShell 7 ignore cette vérification d'empreinte : le dire clairement.
     let windows = format!(
-        "$jeton='{jeton}';$e='{cert}';[Net.ServicePointManager]::SecurityProtocol=3072;[Net.ServicePointManager]::ServerCertificateValidationCallback={{param($a,$c)([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($c.GetRawCertData()))-replace'-','')-eq$e}};iex((New-Object Net.WebClient).DownloadString('{web}/installation/agent-windows.ps1'))"
+        "if($PSVersionTable.PSVersion.Major -gt 5){{throw 'Ouvrez Windows PowerShell, pas PowerShell 7.'}};$jeton='{jeton}';$e='{cert}';[Net.ServicePointManager]::SecurityProtocol=3072;[Net.ServicePointManager]::ServerCertificateValidationCallback={{param($a,$c)([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($c.GetRawCertData()))-replace'-','')-eq$e}};iex((New-Object Net.WebClient).DownloadString('{web}/installation/agent-windows.ps1'))"
     );
     Ok((linux, windows))
 }

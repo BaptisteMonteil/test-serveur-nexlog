@@ -11,8 +11,8 @@ DEPOT="BaptisteMonteil/test-serveur-nexlog"
 PROGRAMME=/usr/local/bin/nexlog-serveur
 CONFIG=/etc/nexlog/serveur.toml
 SERVICE=/etc/systemd/system/nexlog-serveur.service
-PORT_WEB=443
-PORT_AGENTS=8443
+PORT_WEB=''
+PORT_AGENTS=''
 AVEC_AGENT=oui
 
 dire() { printf '%s\n' "$*"; }
@@ -44,6 +44,22 @@ while [ $# -gt 0 ]; do
     shift
 done
 case "$PORT_WEB$PORT_AGENTS" in *[!0-9]*) arreter "un port est un nombre." ;; esac
+
+# Ports demandés, sinon ceux de la configuration en place, sinon ceux d'usage.
+lire_port() { [ -f "$CONFIG" ] && sed -n "/^\[$1\]/,/^\[/ s/^ecoute *= *\".*:\([0-9]*\)\".*/\1/p" "$CONFIG" | head -n 1; }
+CHANGER="$PORT_WEB$PORT_AGENTS"
+ANCIEN_PORT="$(lire_port agents || true)"
+PORT_WEB="${PORT_WEB:-$(lire_port web || true)}"
+PORT_AGENTS="${PORT_AGENTS:-$(lire_port agents || true)}"
+PORT_WEB="${PORT_WEB:-443}"
+PORT_AGENTS="${PORT_AGENTS:-8443}"
+libre() { # libre PORT OPTION
+    command -v ss >/dev/null 2>&1 || return 0
+    OCCUPANT="$(ss -Hltnp "sport = :$1" 2>/dev/null | grep -v nexlog-serveur | sed 's/.*users:(("\([^"]*\)".*/\1/' | head -n 1)"
+    [ -z "$OCCUPANT" ] || arreter "le port $1 est déjà utilisé par « $OCCUPANT ». Choisissez-en un autre, par exemple : $2 $(($1 + 1000))"
+}
+libre "$PORT_WEB" --port-web
+libre "$PORT_AGENTS" --port-agents
 
 case "$(uname -m)" in
     x86_64 | amd64) ARCHI=x86_64 ;;
@@ -85,11 +101,18 @@ if ! id nexlog >/dev/null 2>&1; then
 fi
 install -d -o root -g nexlog -m 0750 /etc/nexlog /etc/nexlog/regles
 install -d -o nexlog -g nexlog -m 0700 /var/lib/nexlog
+REDIRECTION='0.0.0.0:80'
+[ "$PORT_WEB" = 443 ] || REDIRECTION=''
 if [ -f "$CONFIG" ]; then
-    dire "Configuration existante conservée : $CONFIG"
+    if [ -n "$CHANGER" ]; then
+        sed -i -e "/^\[web\]/,/^\[/ { s/^ecoute *=.*/ecoute = \"0.0.0.0:$PORT_WEB\"/; s/^redirection *=.*/redirection = \"$REDIRECTION\"/ }" \
+            -e "/^\[agents\]/,/^\[/ s/^ecoute *=.*/ecoute = \"0.0.0.0:$PORT_AGENTS\"/" "$CONFIG"
+        dire "Ports modifiés dans $CONFIG, le reste est conservé."
+        [ "$PORT_AGENTS" = "$ANCIEN_PORT" ] || dire "Sur chaque machine déjà surveillée, relancez la commande d'installation : le port des agents a changé."
+    else
+        dire "Configuration existante conservée : $CONFIG"
+    fi
 else
-    REDIRECTION='0.0.0.0:80'
-    [ "$PORT_WEB" = 443 ] || REDIRECTION=''
     cat >"$CONFIG" <<FIN
 # Configuration du serveur Nexlog. Tout le reste se règle dans l'interface.
 
@@ -121,6 +144,7 @@ systemctl daemon-reload
 systemctl enable --quiet nexlog-serveur
 systemctl restart nexlog-serveur || {
     journalctl -u nexlog-serveur -n 20 --no-pager || true
+    systemctl stop nexlog-serveur || true
     arreter "le serveur n'a pas démarré."
 }
 dire "Le serveur fonctionne."
@@ -134,9 +158,10 @@ if [ "$AVEC_AGENT" = oui ] && [ -f "$AGENT" ]; then
     install -o root -g root -m 0644 "$ICI/nexlog-agent.service" /etc/systemd/system/nexlog-agent.service
     install -d -o nexlog-agent -g nexlog-agent -m 0700 /var/lib/nexlog-agent
     if [ ! -f /var/lib/nexlog-agent/identite.pem ]; then
-        PORT="$(sed -n '/^\[agents\]/,$ s/^ecoute *= *".*:\([0-9]*\)".*/\1/p' "$CONFIG" | head -n 1)"
-        /usr/local/bin/nexlog-agent enroler --serveur "127.0.0.1:${PORT:-8443}" --empreinte "$("$PROGRAMME" empreinte)" --jeton "$("$PROGRAMME" jeton 1 1)"
+        /usr/local/bin/nexlog-agent enroler --serveur "127.0.0.1:$PORT_AGENTS" --empreinte "$("$PROGRAMME" empreinte)" --jeton "$("$PROGRAMME" jeton 1 1)"
         chown -R nexlog-agent:nexlog-agent /var/lib/nexlog-agent
+    else
+        sed -i "s/^serveur = \"127\.0\.0\.1:[0-9]*\"/serveur = \"127.0.0.1:$PORT_AGENTS\"/" /var/lib/nexlog-agent/agent.toml
     fi
     systemctl daemon-reload
     systemctl enable --quiet nexlog-agent

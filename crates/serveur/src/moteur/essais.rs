@@ -2,12 +2,12 @@
 //! ce qu'il signale… et surtout ce qu'il ne signale pas.
 
 use super::*;
-use chrono::{Local, TimeZone};
 use nexlog_commun::EtatAgent;
 
 /// Un mercredi ordinaire.
 fn a(jour: u32, h: u32, m: u32, s: u32) -> i64 {
-    Local.with_ymd_and_hms(2026, 12, jour, h, m, s).unwrap().timestamp_millis()
+    let d = jiff::civil::date(2026, 12, jour as i8).at(h as i8, m as i8, s as i8, 0);
+    d.to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_millisecond()
 }
 
 struct Banc {

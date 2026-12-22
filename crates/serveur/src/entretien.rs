@@ -107,7 +107,7 @@ fn archiver(c: &mut Connection, dossier: &Path, jour: &str, depuis: i64, t: i64)
             let mut e = Evenement::depuis(b, agent, machine);
             normaliser::normaliser(&mut e, s);
             let ligne = json!({
-                "id": x.get::<_, i64>(0)?, "date": horloge::local(ts).to_rfc3339(), "machine": machine, "action": e.action.nom(),
+                "id": x.get::<_, i64>(0)?, "date": horloge::iso(ts), "machine": machine, "action": e.action.nom(),
                 "compte": e.compte, "ip": e.ip, "phrase": traduction::evenement(&e), "origine": origine, "code": code,
                 "brut": serde_json::from_str::<serde_json::Value>(&brut).ok().filter(|v| v.is_object()).unwrap_or(serde_json::Value::String(brut.clone())),
             });
