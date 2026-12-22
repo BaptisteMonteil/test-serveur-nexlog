@@ -146,7 +146,9 @@ $sortie = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$base\expir
 Noter $sortie
 Verifier "commande expirée refusée, agent toujours en service" ($sortie -match 'interrompue' -and (Get-Service NexlogAgent).Status -eq 'Running')
 if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) {
+    $ErrorActionPreference = 'Continue'
     $sortie = & pwsh.exe -NoProfile -File "$base\expiree.ps1" 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
     Verifier "PowerShell 7 : message clair" ($sortie -match 'Windows PowerShell')
 }
 

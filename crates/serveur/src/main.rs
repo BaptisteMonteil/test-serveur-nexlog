@@ -212,7 +212,7 @@ fn demarrer(config: Config, demonstration: Option<Option<String>>) -> Result<(),
                 None => web::machines::nouveau_jeton().map_err(|e| e.1)?[..13].to_string(),
             };
             let s = demo::preparer(&config, c, &mdp)?;
-            println!("\nOuvrez {} — identifiant : demo — mot de passe : {mdp}", adresse_console(&config));
+            println!("\nOuvrez {}\n  identifiant    demo\n  mot de passe   {mdp}\n", adresse_console(&config));
             c = ouvrir_base(&config, Usage::Moteur)?;
             Some(s)
         }

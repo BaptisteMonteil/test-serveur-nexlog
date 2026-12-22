@@ -15,7 +15,7 @@ pub struct Attaque {
     pub jouer: fn(&mut Alea, i64) -> Vec<Fait>,
 }
 
-const DEHORS: &str = "185.220.101.47";
+const DEHORS: &str = "203.0.113.47";
 /// Contenu sans effet : la partie encodée ne contient que « Write-Host essai ».
 const ENCODE: &str = "powershell.exe -NoP -W Hidden -Enc VwByAGkAdABlAC0ASABvAHMAdAAgAGUAcwBzAGEAaQA=";
 
@@ -169,7 +169,7 @@ fn pulverisation(a: &mut Alea, t: i64) -> Vec<Fait> {
 }
 
 fn connexion_de_nuit(_: &mut Alea, t: i64) -> Vec<Fait> {
-    vec![(COMPTA, session(t, "sandrine", "91.168.44.12", "10")), (COMPTA, session(t + 2 * MINUTE, "sandrine", "91.168.44.12", "7"))]
+    vec![(COMPTA, session(t, "sandrine", "198.51.100.12", "10")), (COMPTA, session(t + 2 * MINUTE, "sandrine", "198.51.100.12", "7"))]
 }
 
 fn compte_cache(_: &mut Alea, t: i64) -> Vec<Fait> {

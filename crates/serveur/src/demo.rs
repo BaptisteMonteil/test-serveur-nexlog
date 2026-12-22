@@ -222,7 +222,7 @@ pub fn preparer(config: &Config, c: Connection, mot_de_passe: &str) -> Result<Su
     let (agents, faits) = raconter(c, maintenant_ms())?;
     let c = crate::base::ouvrir(&config.base(), crate::base::Usage::Lecture).map_err(|e| e.to_string())?;
     let h = crate::web::session::hacher(mot_de_passe).map_err(|e| e.1)?;
-    c.execute("INSERT INTO utilisateurs(identifiant,nom,role,mdp,cree) VALUES('demo','Baptiste','admin',?1,?2)", params![h, maintenant_ms()]).map_err(|e| e.to_string())?;
+    c.execute("INSERT INTO utilisateurs(identifiant,nom,role,mdp,cree) VALUES('demo','Pierre','admin',?1,?2)", params![h, maintenant_ms()]).map_err(|e| e.to_string())?;
     println!("Prêt en {:.1} s.", debut.elapsed().as_secs_f32());
     Ok(Suite { agents, faits })
 }

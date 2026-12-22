@@ -24,11 +24,16 @@ if (-not $Installer) { $Installer = $jeton }
 function Executer([string]$Outil, [string[]]$Options, [switch]$Tolerer) {
     $avant = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $sortie = & $Outil @Options 2>&1 | Out-String
+    # Le texte seul : PowerShell ajoute sinon le numéro de ligne de ce script.
+    $sortie = ((& $Outil @Options 2>&1 | ForEach-Object { "$_" }) -join "`n").Trim()
     $code = $LASTEXITCODE
     $ErrorActionPreference = $avant
-    if ($code -ne 0 -and -not $Tolerer) { throw "$(Split-Path $Outil -Leaf) : $($sortie.Trim())" }
-    $sortie.Trim()
+    if ($code -ne 0 -and -not $Tolerer) {
+        # Nos messages se lisent seuls ; ceux de Windows ont besoin de leur origine.
+        if ($Outil -eq $Programme) { throw ($sortie -replace '^Erreur : ', '') }
+        throw "$(Split-Path $Outil -Leaf) : $sortie"
+    }
+    $sortie
 }
 
 function Recuperer([string]$Chemin, [string]$Vers) {
