@@ -177,7 +177,7 @@ fn mot_de_passe(config: &Config, identifiant: Option<&String>) -> Result<(), Str
 fn verifier_regles(config: &Config, dossier: Option<&String>) -> Result<(), String> {
     let d = dossier.map(PathBuf::from).unwrap_or_else(|| config.regles.clone());
     let p = moteur::regles::charger(Some(&d));
-    println!("{} règles valides, dont {} du dossier {}", p.regles.len(), p.regles.iter().filter(|r| !r.livree).count(), d.display());
+    println!("{} règles valides, dont {} du dossier {}", p.regles.iter().filter(|r| r.id != moteur::REGLE_ESSAI).count(), p.regles.iter().filter(|r| !r.livree).count(), d.display());
     for (f, e) in &p.erreurs {
         println!("  {f} : {e}");
     }
@@ -226,7 +226,7 @@ fn demarrer(config: Config, demonstration: Option<Option<String>>) -> Result<(),
     for (f, e) in &paquet.erreurs {
         eprintln!("<4>règle ignorée, {f} : {e}");
     }
-    let nb_regles = paquet.regles.len();
+    let nb_regles = paquet.regles.iter().filter(|r| r.id != moteur::REGLE_ESSAI).count();
     let mut m = moteur::Moteur::nouveau(c, paquet).map_err(|e| format!("moteur : {e}"))?;
     m.rejouer(maintenant_ms()).map_err(|e| format!("moteur : {e}"))?;
 

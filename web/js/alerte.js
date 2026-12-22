@@ -43,7 +43,7 @@ function classerNormale(d, ctx) {
         a.comptes.length > 0 && interrupteur('compte', `${a.comptes.length > 1 ? 'de ces comptes' : 'de ce compte'}`, true, { aide: liste(a.comptes) }),
         a.ips.length > 0 && interrupteur('ip', `${a.ips.length > 1 ? 'de ces adresses' : 'de cette adresse'}`, true, { aide: liste(a.ips) }),
         h('p', { class: 'aide' }, 'Les critères cochés doivent tous être réunis. Moins vous en cochez, plus l\'exception est large.')),
-      champ('jours', 'Pendant', { choix: [['-1', 'Aucune exception, classer seulement'], ['30', '30 jours'], ['180', '6 mois'], ['0', 'Toujours']], valeur: '30' }),
+      champ('jours', 'Pendant', { choix: [['-1', 'Aucune exception, classer seulement'], ['30', '30 jours'], ['180', '6 mois'], ['0', 'Toujours']], valeur: a.niveau === 2 ? '-1' : '30', aide: a.niveau === 2 ? 'Cette alerte était urgente : ne créez une exception que si vous êtes certain de ce qui l\'a provoquée.' : null }),
     ], 'Classer', async (v) => {
       const exception = v.jours === '-1' ? null : { machine: !!v.machine, compte: !!v.compte, ip: !!v.ip, jours: Number(v.jours) };
       if (exception && !exception.machine && !exception.compte && !exception.ip) throw new Error('Cochez au moins un critère, sinon plus aucune alerte de ce type ne passerait.');
@@ -77,7 +77,7 @@ function suivi(d, ctx) {
     ...d.suivi.map((s) => ({ ts: s.ts, icone: GENRES[s.genre] || 'info', texte: s.texte, auteur: s.genre === 'note' ? s.auteur : '' })),
     ...d.courriels.map((c) => ({
       ts: c.envoye || c.prevu, icone: 'courriel',
-      texte: c.envoye ? `E-mail envoyé à ${c.destinataire}` : c.erreur ? `E-mail pour ${c.destinataire} pas encore parti : ${c.erreur}` : `E-mail prévu pour ${c.destinataire}`,
+      texte: c.envoye ? `E-mail envoyé à ${c.destinataire}` : c.erreur ? `E-mail pour ${c.destinataire} pas encore parti : ${c.erreur}` : d.envoi_regle ? `E-mail prévu pour ${c.destinataire}` : `E-mail en attente pour ${c.destinataire} : l'envoi n'est pas réglé`,
     })),
   ].sort((x, y) => x.ts - y.ts);
   return h('aside', { class: 'carte suivi' },
@@ -180,5 +180,7 @@ export async function afficher(zone, [id], ctx) {
         suivi(d, ctx)));
   }
   await dessiner();
-  return { rafraichir: () => (zone.querySelector('.evenement[open], .definition') ? undefined : dessiner()) };
+  // Ne rien refermer ni effacer : une ligne dépliée, une note commencée.
+  const occupe = () => zone.querySelector('.evenement[open], .definition') || [...zone.querySelectorAll('textarea')].some((t) => t.value.trim());
+  return { rafraichir: () => (occupe() ? undefined : dessiner()) };
 }

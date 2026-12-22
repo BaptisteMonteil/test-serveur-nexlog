@@ -187,10 +187,12 @@ fn cadre(couleur: &str, etiquette: &str, corps: &str, pied: &str) -> String {
 <tr><td style="padding:16px 28px 24px;border-top:1px solid #E2E8F0;color:{ARDOISE};font-size:13px">{pied}</td></tr>
 </table></td></tr></table></body></html>"#
     )
+    // Une messagerie ne lit que les styles posés sur place.
+    .replace(r#"class="entier""#, r#"style="white-space:nowrap""#)
 }
 
 fn bouton(lien: &str, texte: &str, fond: &str) -> String {
-    format!(r#"<a href="{}" style="display:inline-block;background:{fond};color:#FFFFFF;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:12px;margin:0 8px 10px 0">{}</a>"#, html(lien), html(texte))
+    format!(r#"<a href="{}" style="display:inline-block;background:{fond};color:#FFFFFF;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:12px;margin:0 8px 10px 0">{}</a>"#, html(lien), texte_html(texte))
 }
 
 fn titre(t: &str) -> String {

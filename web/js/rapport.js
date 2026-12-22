@@ -1,6 +1,6 @@
 // Le rapport du mois : une page à imprimer ou à garder en PDF.
 
-import { bouton, duree, etiquette, h, icone, lien, lire, nombre, pluriel, quand, remplir, requete, titrePage } from './outils.js';
+import { bouton, date, duree, etiquette, h, icone, lien, lire, nombre, pluriel, remplir, requete, titrePage } from './outils.js';
 
 const mois = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
@@ -28,8 +28,8 @@ function feuille(r) {
     r.points.length === 0 ? h('p', null, icone('coche', 18), ' Rien à redire : tout est à jour.')
       : h('ul', { class: 'points-perdus' }, r.points.map((p) => h('li', null, h('b', null, `\u2212${Math.abs(p.points)}`), h('span', null, h('strong', null, p.texte), '. ', p.action)))),
     r.faits.length > 0 && [h('h3', null, 'Les faits marquants'),
-      h('ul', { class: 'faits-marquants' }, r.faits.map((f) => h('li', null, etiquette(f.niveau), h('span', null, lien(`/alertes/${f.id}`, null, f.titre), h('span', { class: 'discret' }, `${quand(f.cree, false)}, ${f.close ? `classée en ${duree(f.close - f.cree)}` : 'encore ouverte'}`)))))],
-    h('footer', null, h('p', null, `Rapport établi par Nexlog ${quand(r.genere)}${r.prestataire ? `, pour ${r.entreprise || 'l\'entreprise'} et ${r.prestataire}` : ''}.`),
+      h('ul', { class: 'faits-marquants' }, r.faits.map((f) => h('li', null, etiquette(f.niveau), h('span', null, lien(`/alertes/${f.id}`, null, f.titre), h('span', { class: 'discret' }, `${date(f.cree, false)}, ${f.close ? `classée en ${duree(f.close - f.cree)}` : 'encore ouverte'}`)))))],
+    h('footer', null, h('p', null, `Rapport établi par Nexlog le ${date(r.genere)}${r.prestataire ? `, pour ${r.entreprise || 'l\'entreprise'} et ${r.prestataire}` : ''}.`),
       h('p', null, 'Ce document peut servir de preuve de surveillance dans une démarche ISO 27001 ou NIS2. Il ne vaut pas à lui seul conformité.')));
 }
 

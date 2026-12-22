@@ -266,7 +266,7 @@ pub async fn regles(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
         let l: Vec<Value> = p
             .regles
             .iter()
-            .filter(|r| r.id != "NX-NEX-99")
+            .filter(|r| r.id != crate::moteur::REGLE_ESSAI)
             .map(|r| {
                 let (active, decalage) = reglages.get(&r.id).copied().unwrap_or((true, 0));
                 let s = stats.get(&r.id).copied().unwrap_or_default();

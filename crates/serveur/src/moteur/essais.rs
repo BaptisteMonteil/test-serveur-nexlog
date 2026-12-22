@@ -122,7 +122,7 @@ fn toutes_les_regles_sont_valides() {
         "etapes":"entrée, dissimulation","machines":"PC, SRV"});
     for r in &p.regles {
         assert!((2..=3).contains(&r.fiche.gestes.len()), "{} : {} gestes", r.id, r.fiche.gestes.len());
-        assert!(!r.iso.is_empty() || r.id == "NX-NEX-99", "{} sans mesure ISO", r.id);
+        assert!(!r.iso.is_empty() || r.id == REGLE_ESSAI, "{} sans mesure ISO", r.id);
         // Une alerte qui peut être orange doit poser une question à l'entreprise.
         let max = r.score + r.facteurs.iter().map(|f| f.1.max(0)).sum::<i32>();
         let min = r.score + r.facteurs.iter().map(|f| f.1.min(0)).sum::<i32>();

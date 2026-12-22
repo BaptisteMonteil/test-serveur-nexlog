@@ -12,16 +12,39 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// Neutralise un texte avant de l'insérer dans une page.
-/// Texte français vers HTML : échappé, avec ses espaces insécables.
+/// Texte français vers HTML : échappé, avec ses espaces insécables, ses apostrophes
+/// et ses noms de machines d'un seul tenant (« PC-ACCUEIL » ne se coupe pas).
 pub fn texte_html(s: &str) -> String {
-    let mut r = html(s);
+    let c: Vec<char> = s.chars().collect();
+    let entre_lettres = |i: usize| i > 0 && c[i - 1].is_alphabetic() && c.get(i + 1).is_some_and(|x| x.is_alphabetic());
+    let mut r = html(&c.iter().enumerate().map(|(i, &x)| if x == '\'' && entre_lettres(i) { '\u{2019}' } else { x }).collect::<String>());
     for (a, b) in [(" :", "\u{a0}:"), (" ;", "\u{a0};"), (" ?", "\u{a0}?"), (" !", "\u{a0}!"), (" »", "\u{a0}»"), ("« ", "«\u{a0}"), (" h ", "\u{a0}h\u{a0}"), ("n° ", "n°\u{a0}")] {
         r = r.replace(a, b);
     }
-    r
+    let du_mot = |x: char| x.is_alphanumeric() || x == '-' || x == '_';
+    let d_un_bloc = |m: &str| {
+        m.contains('-') && m.split('-').all(|p| !p.is_empty() && p.chars().all(|x| x.is_ascii_uppercase() || x.is_ascii_digit() || x == '_'))
+    };
+    let mut v = String::with_capacity(r.len() + 64);
+    let mut reste = r.as_str();
+    while !reste.is_empty() {
+        let n = reste.find(|x| !du_mot(x)).unwrap_or(reste.len());
+        let (mot, suite) = reste.split_at(n);
+        if d_un_bloc(mot) {
+            v.push_str(r#"<span class="entier">"#);
+            v.push_str(mot);
+            v.push_str("</span>");
+        } else {
+            v.push_str(mot);
+        }
+        let n = suite.find(du_mot).unwrap_or(suite.len());
+        v.push_str(&suite[..n]);
+        reste = &suite[n..];
+    }
+    v
 }
 
+/// Neutralise un texte avant de l'insérer dans une page.
 pub fn html(s: &str) -> String {
     let mut r = String::with_capacity(s.len() + 16);
     for c in s.chars() {
@@ -169,8 +192,17 @@ pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, For
 
 #[cfg(test)]
 mod tests {
+    use super::{html, texte_html};
+    #[test]
+    fn typographie_sans_faille() {
+        assert_eq!(texte_html("L'accès à PC-ACCUEIL ?"), "L\u{2019}accès à <span class=\"entier\">PC-ACCUEIL</span>\u{a0}?");
+        assert_eq!(texte_html("a-t-il ouvert C:\\X-1 ?"), "a-t-il ouvert C:\\<span class=\"entier\">X-1</span>\u{a0}?");
+        assert_eq!(texte_html("<b>'x' & \"y\""), "&lt;b&gt;&#39;x&#39; &amp; &quot;y&quot;");
+        assert_eq!(html("<L'A-1>"), "&lt;L&#39;A-1&gt;");
+        assert_eq!(texte_html(""), "");
+    }
     #[test]
     fn echappement() {
-        assert_eq!(super::html("<b onclick='x'>&\""), "&lt;b onclick=&#39;x&#39;&gt;&amp;&quot;");
+        assert_eq!(html("<b onclick='x'>&\""), "&lt;b onclick=&#39;x&#39;&gt;&amp;&quot;");
     }
 }

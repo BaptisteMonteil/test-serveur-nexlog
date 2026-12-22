@@ -34,7 +34,7 @@ export const contexte = {
   get technicien() { return etat.moi?.role !== 'lecteur'; },
   get admin() { return etat.moi?.role === 'admin'; },
   aller,
-  recharger: () => ouvrir(false),
+  recharger: () => garderLaPlace(() => ouvrir(false)),
   rafraichir: veiller,
 };
 
@@ -133,6 +133,18 @@ async function ouvrir(nouvelle) {
   return undefined;
 }
 
+/** Redessine sans faire perdre sa place à qui navigue au clavier. */
+async function garderLaPlace(faire) {
+  const signe = (e) => [e.tagName, e.getAttribute('href'), e.getAttribute('aria-label'), e.textContent].join('|');
+  const contenu = document.getElementById('contenu');
+  const actif = document.activeElement;
+  const s = contenu?.contains(actif) && actif !== contenu ? signe(actif) : '';
+  await faire();
+  if (!s || actif.isConnected) return;
+  const e = [...contenu.querySelectorAll('a, button, summary, [tabindex]')].find((x) => signe(x) === s);
+  (e || contenu.querySelector('h1'))?.focus({ preventScroll: true });
+}
+
 /** Toutes les dix secondes, si la page est visible. */
 async function veiller() {
   if (!etat.moi || document.hidden) return;
@@ -144,7 +156,7 @@ async function veiller() {
     // Ne rien redessiner sous les doigts de quelqu'un qui écrit.
     const actif = document.activeElement;
     const ecrit = actif && actif.closest?.('#contenu, dialog') && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
-    if (!ecrit) await etat.page?.rafraichir?.();
+    if (!ecrit) await garderLaPlace(async () => etat.page?.rafraichir?.());
   } catch { /* la liaison perdue est déjà signalée */ }
 }
 

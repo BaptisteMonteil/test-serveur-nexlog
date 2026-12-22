@@ -28,6 +28,8 @@ pub const ROUGE: i64 = 2;
 const MINUTE: i64 = 60_000;
 const HEURE: i64 = 3_600_000;
 const JOUR: i64 = 86_400_000;
+/// Règle qui ne sert qu'à vérifier la chaîne d'alerte (« Lancer un essai »).
+pub const REGLE_ESSAI: &str = "NX-NEX-99";
 
 /// Un signal plus faible que cela n'est même pas une information utile.
 const SCORE_MINIMUM: i32 = 15;

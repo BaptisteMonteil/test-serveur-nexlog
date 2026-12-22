@@ -6,12 +6,26 @@ import { DESSINS } from './icones.js';
 // ───────────── Construire la page ─────────────
 
 /** Typographie française : espaces insécables devant : ; ? ! et dans « ». */
-export const typo = (t) => t.replace(/ ([:;?!»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) h (\d\d)\b/g, '$1\u00a0h\u00a0$2').replace(/n° /g, 'n°\u00a0');
+export const typo = (t) => t.replace(/ ([:;?!»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) h (\d\d)\b/g, '$1\u00a0h\u00a0$2').replace(/n° /g, 'n°\u00a0').replace(/(\p{L})'(?=\p{L})/gu, '$1’');
+// « PC-ACCUEIL » : un nom de machine ne se coupe pas en fin de ligne.
+const ENTIER = /(?<![\p{L}\d_-])([A-Z\d_]+(?:-[A-Z\d_]+)+)(?![\p{L}\d_-])/u;
+
+function texte(e, t) {
+  if (!(e instanceof HTMLElement) || e instanceof HTMLOptionElement || !t.includes(' ') || !ENTIER.test(t)) return [t];
+  return t.split(ENTIER).map((m, i) => {
+    if (i % 2 === 0) return m;
+    const s = document.createElement('span');
+    s.className = 'entier';
+    s.textContent = m;
+    return s;
+  });
+}
 
 function ajouter(e, enfants, brut) {
   for (const x of enfants.flat(Infinity)) {
     if (x == null || x === false || x === '') continue;
-    e.append(x instanceof Node ? x : document.createTextNode(brut ? String(x) : typo(String(x))));
+    if (x instanceof Node) e.append(x);
+    else e.append(...(brut ? [String(x)] : texte(e, typo(String(x)))));
   }
 }
 
@@ -128,6 +142,12 @@ const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 's
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const minuit = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
+/** « 1er décembre 2026 » : une date entière, pour ce qui s'imprime. */
+export function date(ts, avecAnnee = true) {
+  const d = new Date(ts);
+  return `${d.getDate() === 1 ? '1er' : d.getDate()} ${MOIS[d.getMonth()]}${avecAnnee ? ` ${d.getFullYear()}` : ''}`;
+}
+
 /** « aujourd'hui à 14 h 05 », « hier à 3 h 12 », « lundi 14 décembre à 9 h 30 ». */
 export function quand(ts, aveclHeure = true) {
   const d = new Date(ts);
@@ -228,7 +248,7 @@ export function dialogue(titre, contenu, options = {}) {
   const d = h('dialog', { class: `dialogue ${options.classe || ''}`, 'aria-labelledby': id });
   const fermer = () => d.close();
   d.append(
-    h('div', { class: 'dialogue-tete' }, h('h2', { id }, titre), h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: fermer }, icone('croix', 20))),
+    h('div', { class: 'dialogue-tete' }, h('h2', { id, tabindex: -1 }, titre), h('button', { type: 'button', class: 'rond', 'aria-label': 'Fermer', onclick: fermer }, icone('croix', 20))),
     h('div', { class: 'dialogue-corps' }, contenu(fermer)),
   );
   d.addEventListener('close', () => { d.remove(); options.surFermeture?.(); });
@@ -236,6 +256,9 @@ export function dialogue(titre, contenu, options = {}) {
   d.addEventListener('pointerdown', (e) => { if (e.target === d && !d.querySelector('form')) fermer(); });
   document.body.append(d);
   d.showModal();
+  // Prêt à écrire s'il y a une saisie ; au doigt, on n'ouvre pas le clavier d'office.
+  const saisie = matchMedia('(hover: hover)').matches && d.querySelector('.dialogue-corps :is(input, select, textarea):not([type=hidden], [disabled])');
+  (saisie || d.querySelector('h2')).focus();
   return fermer;
 }
 

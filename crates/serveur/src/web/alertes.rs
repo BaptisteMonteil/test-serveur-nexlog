@@ -265,6 +265,7 @@ pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<
             "courriels": courriels, "iso": regle.map(|r| r.iso.clone()).unwrap_or_default(),
             "faux_positifs": regle.map(|r| r.faux_positifs.clone()).unwrap_or_default(),
             "contact": { "nom": lire_reglage(c, "prestataire_nom").unwrap_or_default(), "telephone": lire_reglage(c, "prestataire_telephone").unwrap_or_default(), "joignable": d.joignable },
+            "envoi_regle": lire_reglage(c, "smtp_serveur").is_some_and(|v| !v.is_empty()),
         })))
     })
     .await
@@ -299,12 +300,13 @@ pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, a
         let l: Vec<(String, i64, String, String)> = r.query_map([id], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
         drop(r);
         let mut faites: Vec<(String, Option<i64>, Option<String>, Option<String>)> = vec![];
-        for (regle, agent, compte, ip) in l.into_iter().filter(|x| !x.0.starts_with("NX-NEX-99")) {
+        for (regle, agent, compte, ip) in l.into_iter().filter(|x| x.0 != crate::moteur::REGLE_ESSAI) {
             let precise = p.trouver(&regle).and_then(|r| r.oui.as_ref());
             let garder = |c: Champ| precise.map(|(portee, _)| portee.contains(&c)).unwrap_or(true);
             let nul = |s: String, c: Champ| Some(s).filter(|s| !s.is_empty() && garder(c));
             let x = (regle, garder(Champ::Machine).then_some(agent), nul(compte, Champ::Compte), nul(ip, Champ::Ip));
-            if faites.contains(&x) {
+            // Déjà posée, ou sans aucun critère : elle éteindrait la règle partout.
+            if faites.contains(&x) || (x.1.is_none() && x.2.is_none() && x.3.is_none()) {
                 continue;
             }
             let duree = precise.map(|(_, d)| *d).unwrap_or(30 * JOUR);
@@ -316,8 +318,9 @@ pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, a
         }
     } else {
         tr.execute("UPDATE alertes SET reponse='non', maj=?2, escalade=COALESCE(escalade,?2) WHERE id=?1", params![id, t])?;
-        suivre(&tr, id, t, auteur, "reponse", "Non, je ne sais pas. Dossier transmis au prestataire.")?;
         let p = lire_reglage(&tr, "courriel_prestataire").unwrap_or_default();
+        let suite = if p.is_empty() { "Le prestataire n'a pas d'adresse e-mail dans Nexlog : il reste à le prévenir." } else { "Dossier transmis au prestataire." };
+        suivre(&tr, id, t, auteur, "reponse", &format!("Non, je ne sais pas. {suite}"))?;
         let deja: i64 = tr.query_row("SELECT COUNT(*) FROM courriels WHERE alerte=?1 AND genre='dossier'", [id], |l| l.get(0))?;
         if !p.is_empty() && deja == 0 {
             tr.execute("INSERT INTO courriels(alerte,genre,destinataire,pas_avant,cree) VALUES(?1,'dossier',?2,?3,?3)", params![id, p, t])?;
@@ -401,18 +404,17 @@ pub async fn statut(State(e): State<Arc<Etat>>, u: Utilisateur, Path(id): Path<i
             drop(r);
             let expire = if x.jours > 0 { Some(t + x.jours.min(3650) * JOUR) } else { None };
             for (regle, agent, compte, ip) in l {
+                let agent = x.machine.then_some(agent);
+                let compte = (x.compte && !compte.is_empty()).then_some(compte);
+                let ip = (x.ip && !ip.is_empty()).then_some(ip);
+                // Sans aucun critère, l'exception éteindrait la règle partout.
+                if agent.is_none() && compte.is_none() && ip.is_none() {
+                    continue;
+                }
+                let motif = if commentaire.is_empty() { format!("Normal, d'après l'alerte n° {id}") } else { commentaire.clone() };
                 tr.execute(
                     "INSERT INTO exceptions(regle,agent,compte,ip,motif,auteur,cree,expire) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
-                    params![
-                        regle,
-                        x.machine.then_some(agent),
-                        (x.compte && !compte.is_empty()).then_some(compte),
-                        (x.ip && !ip.is_empty()).then_some(ip),
-                        if commentaire.is_empty() { format!("Normal, d'après l'alerte n° {id}") } else { commentaire.clone() },
-                        u.nom,
-                        t,
-                        expire
-                    ],
+                    params![regle, agent, compte, ip, motif, u.nom, t, expire],
                 )?;
             }
         }
