@@ -33,6 +33,7 @@ const JOUR: i64 = 86_400_000;
 const SCORE_MINIMUM: i32 = 15;
 /// Deux événements du même incident peuvent être séparés de ce délai.
 const FENETRE_INCIDENT: i64 = 4 * HEURE;
+const PREUVES_EN_PLUS: u32 = 10;
 /// Avant d'écrire à l'entreprise, attendre un peu : si l'attaque continue, un
 /// seul message rouge remplacera la question orange.
 const DELAI_QUESTION: i64 = MINUTE;
@@ -159,6 +160,8 @@ struct SignalOuvert {
     silence: i64,
     score: i32,
     ajout: u32,
+    /// Répétitions déjà gardées comme preuves.
+    preuves: u32,
 }
 
 struct Signal {
@@ -368,6 +371,7 @@ impl Moteur {
                     silence,
                     score: x.get(4)?,
                     ajout: 0,
+                    preuves: 0,
                 },
             );
             if vivante {
@@ -697,9 +701,6 @@ impl Moteur {
             }
         }
         let score = score.clamp(0, 100);
-        let agent = e.agent;
-        self.compteur(agent, e.ts).signaux += 1;
-
         let encore_ouverte = |id: i64| self.ouvertes.iter().any(|o| o.id == id && !o.statut_info);
         if let Some(s) = self.signaux.get(&cle).map(|s| (s.alerte, s.dernier, s.silence, s.score)) {
             let (alerte, dernier, silence, ancien) = s;
@@ -724,9 +725,12 @@ impl Moteur {
                 if let Some(o) = self.ouvertes.iter_mut().find(|o| o.id == alerte) {
                     o.dernier = o.dernier.max(e.ts);
                 }
+                // Garder quelques répétitions pour la chronologie, sans tout empiler.
                 let s = self.signaux.get_mut(&cle).unwrap();
-                if s.alerte <= 0 {
-                    self.compteur(agent, e.ts).ecartes += 1;
+                let garder = s.alerte > 0 && s.preuves < PREUVES_EN_PLUS;
+                if garder {
+                    s.preuves += 1;
+                    self.lier_preuves(id, d.preuves.last().map(std::slice::from_ref).unwrap_or(&[]))?;
                 }
                 if monte {
                     self.vider_ajouts()?;
@@ -822,7 +826,7 @@ impl Moteur {
         let (cle, agent, dernier, score) = (s.cle, s.agent, s.d.dernier, s.score);
         let silence = self.paquet.regles[s.regle].silence;
         let id = self.inserer_signal(&s, None, motif)?;
-        self.signaux.insert(cle, SignalOuvert { id, alerte: 0, dernier, silence, score, ajout: 0 });
+        self.signaux.insert(cle, SignalOuvert { id, alerte: 0, dernier, silence, score, ajout: 0, preuves: 0 });
         self.compteur(agent, dernier).ecartes += 1;
         if exception > 0 {
             self.base
@@ -857,6 +861,7 @@ impl Moteur {
                 motif
             ])?;
         self.lier_preuves(id, &s.d.preuves)?;
+        self.compteur(s.agent, s.d.dernier).signaux += 1;
         Ok(id)
     }
 
@@ -930,6 +935,11 @@ impl Moteur {
             if meme_machine && lien < 3 && tous_serieux && proche && !essai && !o.tactiques.contains_key(&(r.tactique as u8)) {
                 lien = 3;
             }
+            // Pendant une attaque reconnue, les petits indices de la même machine en
+            // font partie : ils complètent la chronologie du prestataire.
+            if meme_machine && lien < 3 && o.niveau == ROUGE && proche && !essai {
+                lien = 3;
+            }
             if meme_compte && !meme_machine && lien < 3 && tous_serieux && (s.d.dernier - o.dernier).abs() <= HEURE {
                 lien = 3;
             }
@@ -971,7 +981,7 @@ impl Moteur {
         let sid = self.inserer_signal(&s, Some(id), "")?;
         self.base.execute("UPDATE alertes SET signal=?2 WHERE id=?1", [id, sid])?;
         let r = &self.paquet.regles[s.regle];
-        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0 });
+        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0, preuves: 0 });
         self.ouvertes.push(Ouverte {
             id,
             dernier: s.d.dernier,
@@ -997,7 +1007,7 @@ impl Moteur {
         let id = self.ouvertes[k].id;
         let sid = self.inserer_signal(&s, Some(id), "")?;
         let r = &self.paquet.regles[s.regle];
-        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0 });
+        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0, preuves: 0 });
         let (t, rid) = (r.tactique as u8, r.id.clone());
         let titre = crate::traduction::titre(&r.fiche.titre, &s.valeurs);
         let o = &mut self.ouvertes[k];
@@ -1380,7 +1390,18 @@ pub fn enregistrer_agent(
     expire: i64,
     maintenant: i64,
 ) -> rusqlite::Result<i64> {
-    let connu: Option<i64> = c.query_row("SELECT id FROM agents WHERE machine=?1", [machine], |l| l.get(0)).optional()?;
+    // Deux machines virtuelles clonées partagent le même identifiant matériel. Un
+    // autre nom, alors que la première parle encore : ce sont bien deux machines.
+    let jumelle = format!("{machine}/{}", etat.nom.to_lowercase());
+    let connu: Option<i64> = c
+        .query_row(
+            "SELECT id FROM agents WHERE machine=?1 OR (machine=?2 AND (retire=1 OR LOWER(nom)=LOWER(?3) OR vu<?4)) ORDER BY machine=?1 DESC LIMIT 1",
+            params![jumelle, machine, etat.nom, maintenant - 2 * JOUR],
+            |l| l.get(0),
+        )
+        .optional()?;
+    let prise: bool = connu.is_none() && c.query_row("SELECT EXISTS(SELECT 1 FROM agents WHERE machine=?1)", [machine], |l| l.get(0))?;
+    let machine = if prise { jumelle.as_str() } else { machine };
     let role = if etat.role == "serveur" { "serveur" } else { "poste" };
     match connu {
         Some(id) => {

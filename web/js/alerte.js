@@ -11,8 +11,8 @@ const ouverte = (a) => ['nouvelle', 'en_cours'].includes(a.statut);
 function question(d, ctx) {
   const a = d.alerte;
   if (a.niveau !== 1 || !ouverte(a) || !d.fiche.question) return null;
-  if (a.reponse === 'non') return h('section', { class: 'carte question-carte' }, h('p', { class: 'grand' }, icone('coche', 22), ' Vous avez répondu « Non, je ne sais pas ».'), h('p', { class: 'discret' }, d.contact.nom ? `${d.contact.nom} a reçu le dossier complet.` : 'Le dossier est prêt pour votre prestataire.'));
-  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.recharger(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : 'Merci. Votre prestataire prend le relais.');
+  if (a.reponse === 'non') return h('section', { class: 'carte question-carte' }, h('p', { class: 'grand' }, icone('coche', 22), ' Vous avez répondu « Non, je ne sais pas ».'), h('p', { class: 'discret' }, d.contact.joignable ? `${d.contact.nom || 'Votre prestataire'} reçoit le dossier complet.` : 'Nexlog n\'a pas l\'adresse de votre prestataire : appelez\u2011le et montrez\u2011lui cette page.'));
+  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.recharger(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : d.contact.joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
   return h('section', { class: 'carte question-carte' }, nox('question', 150),
     h('div', null, h('h2', null, d.fiche.question),
       h('div', { class: 'actions gauche' }, bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non'))),

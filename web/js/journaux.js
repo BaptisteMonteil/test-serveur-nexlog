@@ -4,7 +4,7 @@ import { evenement } from './alerte.js';
 import { champ, h, lire, nombre, remplir, requete, titrePage } from './outils.js';
 
 const HEURE = 3600000;
-const PERIODES = [['1', 'La dernière heure'], ['24', 'Les dernières 24 heures'], ['168', 'Les 7 derniers jours'], ['720', 'Les 30 derniers jours'], ['', 'Tout ce qui est conservé']];
+const PERIODES = [['1', 'Dernière heure'], ['24', '24 heures'], ['168', '7 jours'], ['720', '30 jours'], ['', 'Tout']];
 const FAMILLES = [['', 'Tout'], ['connexions', 'Connexions'], ['comptes', 'Comptes'], ['droits', 'Droits'], ['programmes', 'Programmes'], ['protection', 'Protection'], ['materiel', 'Matériel'], ['systeme', 'Système']];
 
 export async function afficher(zone) {

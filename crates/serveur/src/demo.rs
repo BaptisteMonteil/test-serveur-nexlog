@@ -45,7 +45,7 @@ impl Theatre {
         let mut agents = vec![];
         for (i, m) in PARC.iter().enumerate() {
             let id = enregistrer_agent(&base, &format!("demo-{i}"), &etat(m, t, t), m.ip, &format!("demo-{i}"), t + 365 * JOUR, t).map_err(e)?;
-            base.execute("UPDATE agents SET surnom=?2, importante=?3 WHERE id=?1", params![id, m.surnom, m.importante]).map_err(e)?;
+            base.execute("UPDATE agents SET importante=?2 WHERE id=?1", params![id, m.importante]).map_err(e)?;
             agents.push(id);
         }
         let m = Moteur::nouveau(base, regles::charger(None)).map_err(e)?;
@@ -176,8 +176,9 @@ fn raconter(base: Connection, maintenant: i64) -> Result<(Vec<i64>, Vec<Fait>), 
         }
         th.jouer(debut, fin, faits).map_err(e)?;
         // La vie de l'entreprise : on répond, le prestataire traite.
-        for (id, niveau, regle, _, cree) in th.ouvertes().map_err(e)? {
-            if regle.starts_with("NX-CPT") && n == 16 {
+        for (id, niveau, _, _, cree) in th.ouvertes().map_err(e)? {
+            // Les gestes ordinaires sont confirmés, les attaques traitées.
+            if cle.is_empty() || cle == "compte-cache" {
                 th.repondre_oui(id, cree + 47 * MINUTE).map_err(e)?;
             } else if niveau == 2 {
                 th.classer(id, cree + 72 * MINUTE, "machine isolée, mots de passe changés, aucune autre trace trouvée.").map_err(e)?;

@@ -9,7 +9,7 @@ function carte(m, ctx) {
     h('span', { class: 'machine-icone' }, icone(m.role === 'serveur' ? 'serveur' : 'machine', 26)),
     h('span', { class: 'corps' },
       h('strong', null, m.surnom || m.nom, m.importante && h('span', { class: 'etoile', title: 'Machine importante' }, icone('etoile', 16), h('span', { class: 'hors-ecran' }, ' (importante)'))),
-      h('span', { class: 'discret' }, [m.surnom && m.nom, m.systeme].filter(Boolean).join(', ')),
+      h('span', { class: 'discret' }, [m.surnom && m.nom, m.systeme.replace(/ \(build.*\)/, '')].filter(Boolean).join(', ')),
       h('span', { class: `machine-etat ${m.etat}` }, icone(ETATS[m.etat], 16), m.phrase)),
     m.alertes > 0 && h('span', { class: 'compteur', title: pluriel(m.alertes, 'alerte à traiter', 'alertes à traiter') }, nombre(m.alertes), h('span', { class: 'hors-ecran' }, ' alertes'))));
 }
@@ -75,8 +75,8 @@ function ajouter(ctx) {
       remplir(zone,
         h('div', { class: 'bascule grande', role: 'group', 'aria-label': 'Système de la machine' }, [['windows', 'Windows'], ['linux', 'Linux']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === systeme), onclick: () => { systeme = v; dessiner(); } }, t))),
         manque ? h('p', { class: 'erreur-form' }, icone('alerte', 18), `Le programme pour ${systeme === 'windows' ? 'Windows' : 'Linux'} n'est pas présent sur ce serveur. Il se place dans /usr/share/nexlog/agents.`)
-          : h('ol', { class: 'gestes' }, h('li', null, GUIDE[systeme][0]), h('li', null, GUIDE[systeme][1], aCopier(commandes[systeme], 'Copier la commande')), h('li', null, 'C\'est tout. La machine apparaît ici en quelques secondes.')),
-        h('div', { class: 'guet', id: 'guet', role: 'status' }, h('span', { class: 'radar' }), h('span', null, 'En attente de la machine…')),
+          : h('ol', { class: 'gestes' }, h('li', null, GUIDE[systeme][0]), h('li', null, GUIDE[systeme][1], aCopier(commandes[systeme], 'Copier la commande', true)), h('li', null, 'C\'est tout. La machine apparaît ici en quelques secondes.')),
+        !manque && h('div', { class: 'guet', id: 'guet', role: 'status' }, h('span', { class: 'radar' }), h('span', null, 'En attente de la machine…')),
         h('details', { class: 'discret' }, h('summary', null, options.machines > 1 ? `Commande valable pour ${options.machines} machines, ${options.heures} heures` : `Plusieurs machines à installer ?`),
           formulaire([h('div', { class: 'duo' },
             champ('machines', 'Nombre de machines', { type: 'number', min: 1, max: 500, valeur: options.machines, requis: true }),
@@ -101,7 +101,7 @@ function ajouter(ctx) {
     }
     preparer();
     return [zone, h('div', { class: 'actions' }, bouton('Fermer', 'clair', fermer))];
-  }, { classe: 'grand', surFermeture: () => { clearInterval(minuteur); if (location.search.includes('ajouter')) history.replaceState(null, '', '/machines'); ctx.recharger(); } });
+  }, { classe: 'large', surFermeture: () => { clearInterval(minuteur); if (location.search.includes('ajouter')) history.replaceState(null, '', '/machines'); ctx.recharger(); } });
 }
 
 export async function afficher(zone, _, ctx) {
@@ -116,7 +116,7 @@ export async function afficher(zone, _, ctx) {
     remplir(zone, titrePage('Machines', a),
       machines.length === 0
         ? vide('Aucune machine surveillée', ctx.technicien ? 'Ajoutez un premier ordinateur : il suffit d\'y coller une commande.' : 'Votre prestataire doit d\'abord installer Nexlog sur vos ordinateurs.')
-        : [h('p', { class: 'chapeau' }, 'Chaque machine porte un petit programme, l\'', mot('agent', 'agent'), ', qui transmet ses journaux de sécurité à Nexlog.'),
+        : [h('p', { class: 'chapeau' }, 'Chaque machine porte un petit programme, ', mot('agent', 'l\'agent'), ', qui transmet ses journaux de sécurité à Nexlog.'),
           groupes.map(([t, l]) => h('section', null, h('h2', null, t), h('ul', { class: 'grille-machines' }, l.map((m) => carte(m, ctx)))))]);
   }
   await dessiner();

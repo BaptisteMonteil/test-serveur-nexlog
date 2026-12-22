@@ -16,12 +16,15 @@ impl Drop for Cle {
 }
 
 pub fn ouvrir(racine: HKEY, chemin: &str) -> Option<Cle> {
-    let mut h: HKEY = std::ptr::null_mut();
-    // La lecture « de sauvegarde » donne accès aux profils des utilisateurs si le
-    // service en a le droit ; sinon Windows applique les droits habituels.
-    // SAFETY : chaîne terminée par zéro, `h` rempli en cas de succès.
-    let r = unsafe { RegOpenKeyExW(racine, large(chemin).as_ptr(), REG_OPTION_BACKUP_RESTORE, KEY_READ | KEY_WOW64_64KEY, &mut h) };
-    (r == ERROR_SUCCESS).then_some(Cle(h))
+    let nom = large(chemin);
+    // D'abord avec les droits habituels. La lecture « de sauvegarde » ouvre aussi les
+    // profils des utilisateurs, mais Windows la refuse à qui n'en a pas le privilège.
+    [0, REG_OPTION_BACKUP_RESTORE].into_iter().find_map(|option| {
+        let mut h: HKEY = std::ptr::null_mut();
+        // SAFETY : chaîne terminée par zéro, `h` rempli en cas de succès.
+        let r = unsafe { RegOpenKeyExW(racine, nom.as_ptr(), option, KEY_READ | KEY_WOW64_64KEY, &mut h) };
+        (r == ERROR_SUCCESS).then_some(Cle(h))
+    })
 }
 
 fn texte(octets: &[u8]) -> String {

@@ -21,7 +21,7 @@ nexlog:
   toujours: true
   iso27001: ["5.25", "5.26", "8.16"]
   fiche:
-    titre: "{machine} est probablement contrôlée par un pirate"
+    titre: "Un pirate contrôle probablement {machine}"
     passe: "Nexlog a relié plusieurs événements inquiétants sur {machine}. Séparés, ils pourraient s'expliquer. Ensemble, ils racontent une attaque : {etapes}."
     pourquoi: "Chaque étape rapproche le pirate de vos fichiers et de vos sauvegardes. Agir maintenant limite fortement les dégâts."
     gestes:

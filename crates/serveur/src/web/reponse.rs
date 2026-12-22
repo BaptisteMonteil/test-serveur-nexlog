@@ -13,6 +13,15 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 /// Neutralise un texte avant de l'insérer dans une page.
+/// Texte français vers HTML : échappé, avec ses espaces insécables.
+pub fn texte_html(s: &str) -> String {
+    let mut r = html(s);
+    for (a, b) in [(" :", "\u{a0}:"), (" ;", "\u{a0};"), (" ?", "\u{a0}?"), (" !", "\u{a0}!"), (" »", "\u{a0}»"), ("« ", "«\u{a0}"), (" h ", "\u{a0}h\u{a0}"), ("n° ", "n°\u{a0}")] {
+        r = r.replace(a, b);
+    }
+    r
+}
+
 pub fn html(s: &str) -> String {
     let mut r = String::with_capacity(s.len() + 16);
     for c in s.chars() {
@@ -57,8 +66,8 @@ fn message(titre: &str, texte: &str, nox: &str) -> Response {
         titre,
         &format!(
             r#"<section class="carte reponse-carte"><img class="reponse-nox" src="/images/nox-{nox}.svg" alt="" width="120" height="120"><h1>{}</h1><p class="grand">{}</p></section>"#,
-            html(titre),
-            html(texte)
+            texte_html(titre),
+            texte_html(texte)
         ),
     )
 }
@@ -90,27 +99,27 @@ pub async fn page(State(e): State<Arc<Etat>>, Path(jeton): Path<String>) -> Resp
     let action = if close {
         r#"<p class="reponse-etat">Cette alerte est classée. Vous n'avez plus rien à faire.</p>"#.to_string()
     } else if niveau >= 2 {
-        r#"<p class="reponse-etat">Votre prestataire est prévenu. Suivez les gestes ci-dessous en l'attendant.</p>"#.to_string()
+        format!(r#"<p class="reponse-etat">{}</p>"#, if d.joignable { "Votre prestataire est prévenu. Suivez les gestes ci-dessous en l'attendant." } else { "Appelez votre prestataire informatique, puis suivez les gestes ci-dessous." })
     } else if deja == "non" {
-        r#"<p class="reponse-etat">Votre réponse est enregistrée : votre prestataire est prévenu.</p>"#.to_string()
+        format!(r#"<p class="reponse-etat">Votre réponse est enregistrée. {}</p>"#, if d.joignable { "Votre prestataire est prévenu." } else { "Parlez-en à votre prestataire informatique." })
     } else {
         format!(
             r#"<form method="post" action="/r/{}" class="reponse-choix"><button class="bouton nuit" name="reponse" value="oui">Oui, c'est nous</button><button class="bouton vif" name="reponse" value="non">Non / Je ne sais pas</button></form>"#,
             html(&jeton)
         )
     };
-    let question = if niveau == 1 && !close && !d.fiche.question.is_empty() { format!(r#"<p class="reponse-question">{}</p>"#, html(&d.fiche.question)) } else { String::new() };
-    let gestes: String = d.fiche.gestes.iter().map(|g| format!("<li>{}</li>", html(g))).collect();
+    let question = if niveau == 1 && !close && !d.fiche.question.is_empty() { format!(r#"<p class="reponse-question">{}</p>"#, texte_html(&d.fiche.question)) } else { String::new() };
+    let gestes: String = d.fiche.gestes.iter().map(|g| format!("<li>{}</li>", texte_html(g))).collect();
     let contact = if tel.is_empty() { String::new() } else { format!(r#"<p>Votre prestataire{} : <a href="tel:{}"><strong>{}</strong></a></p>"#, si(&nom), html(&tel.replace(' ', "")), html(&tel)) };
     gabarit(
         &d.fiche.titre,
         &format!(
             r#"<section class="carte reponse-carte niveau-{classe}"><p class="etiquette {classe}"><span class="pastille"></span>{etiquette}</p><h1>{}</h1>{question}{action}
 <h2>Que s'est-il passé ?</h2><p>{}</p><h2>Pourquoi c'est important ?</h2><p>{}</p><h2>Que faire maintenant ?</h2><ol>{gestes}</ol><h2>Quand appeler un expert ?</h2><p>{}</p>{contact}</section>"#,
-            html(&d.fiche.titre),
-            html(&d.fiche.passe),
-            html(&d.fiche.pourquoi),
-            html(&d.fiche.expert)
+            texte_html(&d.fiche.titre),
+            texte_html(&d.fiche.passe),
+            texte_html(&d.fiche.pourquoi),
+            texte_html(&d.fiche.expert)
         ),
     )
 }
@@ -135,11 +144,12 @@ pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, For
         .base(move |c| {
             let id = alerte_du_lien(c, &jeton)?;
             let ent = lire_reglage(c, "entreprise").filter(|s| !s.is_empty()).unwrap_or("L'entreprise".into());
-            Ok((id, enregistrer_reponse(c, &p, id, oui, &format!("{ent} (par e-mail)"), maintenant_ms())?))
+            let joignable = crate::web::alertes::prestataire_joignable(c);
+            Ok((id, joignable, enregistrer_reponse(c, &p, id, oui, &format!("{ent} (par e-mail)"), maintenant_ms())?))
         })
         .await;
     match r {
-        Ok((id, retenir)) => {
+        Ok((id, joignable, retenir)) => {
             if retenir {
                 retenir_habitude(&e, id).await;
             }
@@ -147,6 +157,8 @@ pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, For
             let _ = e.courrier.try_send(());
             if oui {
                 message("Merci, c'est noté", "L'alerte est classée. Nexlog s'en souviendra et ne vous reposera pas la même question.", "veille")
+            } else if !joignable {
+                message("Merci, c'est noté", "Nexlog n'a pas l'adresse de votre prestataire : appelez-le et montrez-lui cette alerte. En attendant, ne modifiez rien sur la machine concernée.", "question")
             } else {
                 message("Merci, votre prestataire est prévenu", "Il vient de recevoir un dossier complet. En attendant, ne modifiez rien sur la machine concernée.", "question")
             }

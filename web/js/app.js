@@ -185,7 +185,7 @@ async function demarrer() {
     }
   } catch { /* on affiche la page de connexion */ }
   document.title = 'Connexion – Nexlog';
-  return afficherConnexion(app, a, suite);
+  return afficherConnexion(app, suite);
 }
 
 brancher(() => {

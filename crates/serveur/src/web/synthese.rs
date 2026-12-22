@@ -87,7 +87,7 @@ pub async fn synthese(State(e): State<Arc<Etat>>, _u: Utilisateur) -> Rep {
             "situation": if rouges > 0 { "urgent" } else if oranges > 0 { "question" } else { "calme" },
             "rouges": rouges, "oranges": oranges, "alertes": premieres,
             "entonnoir": { "jour": entonnoir(c, t - 24 * HEURE, t + HEURE)?, "semaine": entonnoir(c, t - 7 * JOUR, t + HEURE)? },
-            "jours": jours, "machines": parc, "machines_a_voir": a_voir,
+            "jours": jours, "machines": parc, "machines_a_voir": a_voir, "prestataire_joignable": crate::web::alertes::prestataire_joignable(c),
             "apprentissage": if plus_recente > 0 && fin_apprentissage > t { json!(fin_apprentissage) } else { Value::Null },
             "intervention": intervention.map(|(m, x)| json!({ "motif": m, "expire": x })),
             "systeme": {
@@ -159,7 +159,7 @@ pub async fn rapport(State(e): State<Arc<Etat>>, _u: Utilisateur, Query(q): Quer
         points.sort_by_key(|x| x.0);
         let score = (100 + points.iter().map(|x| x.0).sum::<i64>()).max(0);
 
-        let mut r = c.prepare("SELECT id,titre,niveau,statut,cree,close FROM alertes WHERE niveau>0 AND cree>=?1 AND cree<?2 AND regle<>'NX-NEX-99' ORDER BY niveau DESC, score DESC, cree DESC LIMIT 6")?;
+        let mut r = c.prepare("SELECT id,titre,niveau,statut,cree,close FROM alertes WHERE niveau>0 AND cree>=?1 AND cree<?2 AND regle<>'NX-NEX-99' ORDER BY niveau DESC, cree DESC LIMIT 6")?;
         let faits: Vec<Value> = r
             .query_map(params![debut, fin], |l| Ok(json!({ "id": l.get::<_, i64>(0)?, "titre": l.get::<_, String>(1)?, "niveau": l.get::<_, i64>(2)?, "statut": l.get::<_, String>(3)?, "cree": l.get::<_, i64>(4)?, "close": l.get::<_, Option<i64>>(5)? })))?
             .collect::<Result<_, _>>()?;

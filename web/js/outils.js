@@ -6,7 +6,7 @@ import { DESSINS } from './icones.js';
 // ───────────── Construire la page ─────────────
 
 /** Typographie française : espaces insécables devant : ; ? ! et dans « ». */
-export const typo = (t) => t.replace(/ ([:;?!»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+export const typo = (t) => t.replace(/ ([:;?!»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) h (\d\d)\b/g, '$1\u00a0h\u00a0$2').replace(/n° /g, 'n°\u00a0');
 
 function ajouter(e, enfants, brut) {
   for (const x of enfants.flat(Infinity)) {
@@ -313,7 +313,7 @@ export async function copier(texte, b) {
 }
 
 /** Texte à copier (commande, empreinte) avec son bouton. */
-export const aCopier = (texte, libelle = 'Copier') => h('div', { class: 'a-copier' }, h('code', { brut: true, tabindex: 0 }, texte), bouton(libelle, 'vif', (e) => copier(texte, e.currentTarget), { icone: 'copier' }));
+export const aCopier = (texte, libelle = 'Copier', long = false) => h('div', { class: `a-copier${long ? ' long' : ''}` }, h('code', { brut: true, tabindex: 0 }, texte), bouton(libelle, 'vif', (e) => copier(texte, e.currentTarget), { icone: 'copier' }));
 
 /** Onglets reliés à l'adresse : on peut les ouvrir directement ou les envoyer. */
 export const onglets = (libelle, l, actif) =>

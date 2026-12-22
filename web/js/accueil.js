@@ -14,12 +14,12 @@ function bandeau(s, ctx) {
     texte = 'Ouvrez-la et suivez les gestes indiqués, dans l\'ordre.';
   } else if (s.situation === 'question') {
     [titre, humeur, etat] = [s.oranges > 1 ? `${s.oranges} questions pour vous.` : 'Une question pour vous.', 'question', etiquette(1)];
-    texte = 'Répondre prend dix secondes. Si vous ne savez pas, dites-le : votre prestataire prendra le relais.';
+    texte = `Répondre prend dix secondes. Si vous ne savez pas, dites\u2011le${s.prestataire_joignable ? ' : votre prestataire prendra le relais.' : '.'}`;
   } else {
     [titre, texte, humeur, etat] = ['Tout est calme.', `Nexlog surveille ${m.total > 1 ? `vos ${nombre(m.total)} machines` : 'votre machine'}. Vous n'avez rien à faire.`, 'veille', etiquette(0, 'Rien à signaler')];
   }
   const suite = m.total === 0 && ctx.technicien ? lien('/machines?ajouter=1', { class: 'bouton blanc' }, icone('plus', 18), 'Ajouter une première machine') : null;
-  return h('section', { class: `bandeau ${s.situation}`, 'aria-live': 'polite' }, h('div', null, etat, h('p', { class: 'geant' }, titre), h('p', null, texte), suite), nox(humeur, 230));
+  return h('section', { class: `bandeau b-${s.situation}`, 'aria-live': 'polite' }, h('div', null, etat, h('p', { class: 'geant' }, titre), h('p', null, texte), suite), nox(humeur, 230));
 }
 
 // ───────────── Alertes à traiter ─────────────
@@ -32,14 +32,14 @@ function carteAlerte(a, ctx) {
   if (a.niveau === 1 && !a.reponse && !questions.has(cle)) {
     lire(`/api/alertes/${a.id}`).then((d) => { questions.set(cle, d.fiche.question); remplir(zone, d.fiche.question); }).catch(() => {});
   }
-  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.rafraichir(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : 'Merci. Votre prestataire prend le relais.');
+  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.rafraichir(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : ctx.synthese.prestataire_joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
   return h('article', { class: `carte alerte ${a.niveau === 2 ? 'rouge' : 'orange'}` },
     h('div', { class: 'alerte-tete' }, etiquette(a.niveau), h('span', { class: 'discret' }, `${liste(a.machines)}, ${ilya(a.dernier)}`)),
     h('h3', null, lien(`/alertes/${a.id}`, null, a.titre)),
     a.niveau === 1 && !a.reponse && zone,
     h('div', { class: 'actions gauche' },
       a.niveau === 1 && !a.reponse && [bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non'))],
-      a.reponse === 'non' && h('span', { class: 'discret' }, 'Vous avez répondu « Non, je ne sais pas ». Votre prestataire est prévenu.'),
+      a.reponse === 'non' && h('span', { class: 'discret' }, `Vous avez répondu « Non, je ne sais pas ». ${ctx.synthese.prestataire_joignable ? 'Votre prestataire est prévenu.' : 'Appelez votre prestataire : Nexlog n\'a pas son adresse.'}`),
       lien(`/alertes/${a.id}`, { class: a.niveau === 2 ? 'bouton nuit' : 'bouton lien' }, a.niveau === 2 ? 'Voir que faire' : 'En savoir plus')));
 }
 
@@ -63,14 +63,16 @@ function points(e) {
   const total = COLONNES * LIGNES;
   const par = parPoint(e.recus, total);
   const clairs = Math.min(total, Math.ceil(e.recus / par));
-  const parBleu = parPoint(e.ecartes, 40);
-  const bleus = Math.min(Math.ceil(e.ecartes / parBleu), Math.max(0, clairs - 1));
+  const verifies = Math.max(0, e.signaux - e.alertes);
+  const parBleu = parPoint(verifies, 40);
+  const bleus = Math.min(Math.ceil(verifies / parBleu), Math.max(0, clairs - 1));
   const oranges = Math.min(e.alertes, 24, Math.max(0, clairs - bleus));
+  const lignes = Math.max(3, Math.ceil(clairs / COLONNES));
   const ordre = Array.from({ length: clairs }, (_, i) => [((i + 1) * 7919) % 10007, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const couleur = new Map();
   ordre.slice(0, oranges).forEach((i) => couleur.set(i, 'orange'));
   ordre.slice(oranges, oranges + bleus).forEach((i) => couleur.set(i, 'bleu'));
-  const s = svg('svg', { viewBox: `0 0 ${COLONNES * 15} ${LIGNES * 15}`, class: 'points', role: 'img', 'aria-label': `${nombre(e.recus)} événements lus, ${nombre(e.ecartes)} comportements vérifiés puis écartés, ${nombre(e.alertes)} alertes` });
+  const s = svg('svg', { viewBox: `0 0 ${COLONNES * 15} ${lignes * 15}`, class: 'points', role: 'img', 'aria-label': `${nombre(e.recus)} événements lus, ${nombre(verifies)} comportements vérifiés, ${nombre(e.alertes)} alertes` });
   for (let i = 0; i < clairs; i++) {
     const c = couleur.get(i);
     s.append(svg('circle', { cx: (i % COLONNES) * 15 + 7.5, cy: Math.floor(i / COLONNES) * 15 + 7.5, r: c === 'orange' ? 5.5 : c ? 4 : 3, class: c || 'clair' }));
@@ -78,11 +80,11 @@ function points(e) {
   const cle = (classe, t) => h('li', null, h('span', { class: `cle-point ${classe}` }), t);
   return [s, h('ul', { class: 'legende' },
     cle('clair', par > 1 ? `environ ${nombre(par)} événements lus` : 'un événement lu'),
-    e.ecartes > 0 && cle('bleu', parBleu > 1 ? `environ ${nombre(parBleu)} comportements vérifiés, puis écartés` : 'un comportement vérifié, puis écarté'),
+    verifies > 0 && cle('bleu', parBleu > 1 ? `environ ${nombre(parBleu)} comportements vérifiés` : 'un comportement vérifié'),
     e.alertes > 0 && cle('orange', 'une alerte'))];
 }
 
-function travail(s, choix, changer) {
+function travail(s, choix, changer, ctx) {
   const e = s.entonnoir[choix];
   return h('section', { class: 'carte travail' },
     h('div', { class: 'carte-tete' }, h('h2', null, 'Ce que Nexlog a fait pour vous'),
@@ -91,7 +93,7 @@ function travail(s, choix, changer) {
       ? h('p', { class: 'chapeau' }, 'Aucun événement reçu sur cette période.')
       : [h('p', { class: 'constat' }, h('strong', null, nombre(e.recus)), ' ', mot('evenement', e.recus > 1 ? 'événements' : 'événement'), e.recus > 1 ? ' lus, ' : ' lu, ', h('strong', null, nombre(e.alertes)), e.alertes > 1 ? ' alertes.' : ' alerte.'),
         points(e),
-        h('p', { class: 'discret' }, e.ecartes > 0 ? ['Nexlog a repéré ', pluriel(e.signaux, 'comportement inhabituel', 'comportements inhabituels'), ' et en a écarté ', nombre(e.ecartes), ' après vérification du contexte. ', lien('/detection/ecartes', { class: 'lien' }, 'Voir lesquels')] : 'Rien d\'inhabituel n\'a été repéré.')]);
+        h('p', { class: 'discret' }, e.signaux === 0 ? 'Rien d\'inhabituel n\'a été repéré.' : [`Nexlog a vérifié ${pluriel(e.signaux, 'comportement inhabituel', 'comportements inhabituels')}. `, e.alertes === 0 ? 'Aucun ne méritait de vous déranger. ' : 'Les autres n\'appelaient aucune action. ', ctx.technicien && lien('/detection/ecartes', { class: 'lien' }, 'Voir ce qui a été écarté')])]);
 }
 
 // ───────────── Quatorze jours ─────────────
@@ -106,7 +108,7 @@ function quinzaine(jours) {
       const info = [n === 0 ? 'aucune alerte' : liste([j.rouges > 0 && pluriel(j.rouges, 'alerte urgente', 'alertes urgentes'), j.oranges > 0 && pluriel(j.oranges, 'question', 'questions')].filter(Boolean)), pluriel(j.recus, 'événement lu', 'événements lus')].join(', ');
       const pile = [...Array(j.rouges).fill('rouge'), ...Array(j.oranges).fill('orange')];
       return h('li', { tabindex: 0, 'data-info': `${quand(d.getTime(), false)} : ${info}`, 'aria-label': `${quand(d.getTime(), false)} : ${info}`, class: i === jours.length - 1 ? 'auj' : i > 10 ? 'fin' : i < 3 ? 'debut' : null },
-        h('span', { class: 'pile' }, n > 6 && h('small', null, `+${n - 5}`), pile.slice(0, n > 6 ? 5 : 6).map((c) => h('i', { class: c }))),
+        h('span', { class: 'tas' }, n > 6 && h('small', null, `+${n - 5}`), pile.slice(0, n > 6 ? 5 : 6).map((c) => h('i', { class: c }))),
         h('span', { class: 'jour' }, lettre[d.getDay()]), h('span', { class: 'num' }, d.getDate()));
     })),
     h('ul', { class: 'legende' }, h('li', null, h('span', { class: 'cle-point orange' }), 'une question'), h('li', null, h('span', { class: 'cle-point rouge' }), 'une alerte urgente')));
@@ -116,7 +118,7 @@ function quinzaine(jours) {
 
 function parc(s, ctx) {
   const m = s.machines;
-  const lignes = [['active', 'coche', 'en ce moment', 'en ce moment'], ['eteinte', 'eteinte', 'éteinte', 'éteintes'], ['absente', 'lune', 'pas vue récemment', 'pas vues récemment']];
+  const lignes = [['active', 'coche', 'allumée en ce moment', 'allumées en ce moment'], ['eteinte', 'eteinte', 'éteinte', 'éteintes'], ['absente', 'lune', 'pas vue récemment', 'pas vues récemment']];
   return h('section', { class: 'carte parc' }, h('h2', null, 'Vos machines'),
     h('p', { class: 'constat' }, h('strong', null, nombre(m.total)), m.total > 1 ? ' surveillées' : ' surveillée'),
     h('ul', { class: 'etats' }, lignes.filter(([c]) => m[c] > 0).map(([c, d, un, pl]) => h('li', { class: c }, icone(d, 18), `${nombre(m[c])} ${m[c] > 1 ? pl : un}`))),
@@ -172,7 +174,7 @@ export async function afficher(zone, _, ctx) {
         s.rouges + s.oranges > s.alertes.length && lien('/alertes', { class: 'bouton clair' }, `Voir les ${s.rouges + s.oranges} alertes`)),
       s.machines.total > 0 && [
         s.apprentissage && h('div', { class: 'bande douce' }, icone('info', 20), h('span', null, `Nexlog apprend ce qui est `, mot('habitude', 'habituel'), ` chez vous ${jusquAu(s.apprentissage)}. D'ici là, ce qui est seulement nouveau pèse moins ; les vrais signes d'attaque sont signalés dès maintenant.`)),
-        h('div', { class: 'deux-tiers' }, travail(s, choix, (v) => { choix = v; dessiner(true); }), parc(s, ctx)),
+        h('div', { class: 'deux-tiers' }, travail(s, choix, (v) => { choix = v; dessiner(true); }, ctx), parc(s, ctx)),
         quinzaine(s.jours),
       ],
       ctx.technicien && h('p', { class: 'sante' }, icone('serveur', 16),

@@ -23,7 +23,7 @@ nexlog:
   score: 46
   facteurs: {comptes_inexistants: -12, volume: 6}
   regrouper: [machine]
-  silence: 24h
+  silence: 7d
   # « Oui, je sais qu'elle est visible d'Internet » vaut pour toutes les adresses.
   oui: {portee: [machine], duree: 180d}
   iso27001: ["8.5", "8.16", "8.20"]

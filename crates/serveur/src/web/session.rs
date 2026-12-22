@@ -208,8 +208,9 @@ pub fn reponse_connectee(c: &Connection, id: i64, ip: &str) -> Result<Response, 
 
 pub async fn accueil(State(e): State<Arc<Etat>>) -> Rep {
     e.base(|c| {
+        // Ni le nom de l'entreprise ni la version : cette page est visible de tous.
         let n: i64 = c.query_row("SELECT COUNT(*) FROM utilisateurs", [], |l| l.get(0))?;
-        Ok(Json(json!({ "initialise": n > 0, "entreprise": lire_reglage(c, "entreprise").unwrap_or_default(), "version": env!("CARGO_PKG_VERSION") })))
+        Ok(Json(json!({ "initialise": n > 0 })))
     })
     .await
 }

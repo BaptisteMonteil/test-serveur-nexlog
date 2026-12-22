@@ -8,7 +8,7 @@ use crate::moteur::regles::Paquet;
 use crate::web::alertes::{dossier, paquet, Dossier};
 use crate::web::fichier_integre;
 use crate::web::reglages::nombre;
-use crate::web::reponse::{creer_lien, html};
+use crate::web::reponse::{creer_lien, html, texte_html};
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
@@ -194,13 +194,13 @@ fn bouton(lien: &str, texte: &str, fond: &str) -> String {
 }
 
 fn titre(t: &str) -> String {
-    format!(r#"<h1 style="font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;font-size:23px;line-height:1.3;font-weight:800;margin:0 0 14px">{}</h1>"#, html(t))
+    format!(r#"<h1 style="font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;font-size:23px;line-height:1.3;font-weight:800;margin:0 0 14px">{}</h1>"#, texte_html(t))
 }
 fn sous_titre(t: &str) -> String {
-    format!(r#"<h2 style="font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;font-size:16px;font-weight:800;margin:22px 0 6px">{}</h2>"#, html(t))
+    format!(r#"<h2 style="font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;font-size:16px;font-weight:800;margin:22px 0 6px">{}</h2>"#, texte_html(t))
 }
 fn para(t: &str) -> String {
-    format!(r#"<p style="margin:0 0 12px">{}</p>"#, html(t))
+    format!(r#"<p style="margin:0 0 12px">{}</p>"#, texte_html(t))
 }
 
 fn assembler(c: &Connection, dest: &str, sujet: &str, texte: String, page: String, nox: Option<&str>) -> Result<Message, String> {
@@ -247,22 +247,27 @@ fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, 
         (true, false) => format!("Votre prestataire : {tel}"),
         (false, false) => format!("{nom} : {tel}"),
     };
-    let gestes: String = f.gestes.iter().map(|g| format!(r#"<li style="margin:0 0 8px">{}</li>"#, html(g))).collect();
-    let pied = format!("Nexlog surveille les ordinateurs de {} et vous écrit seulement quand c'est utile.<br>{}", html(&ent), html(&contact));
+    let gestes: String = f.gestes.iter().map(|g| format!(r#"<li style="margin:0 0 8px">{}</li>"#, texte_html(g))).collect();
+    let pied = format!("Nexlog surveille les ordinateurs de {} et vous écrit seulement quand c'est utile.<br>{}", html(&ent), texte_html(&contact));
     if niveau >= 2 {
+        let (prevenu, bandeau) = if d.joignable {
+            ("Votre prestataire vient d'être prévenu. En l'attendant, voici les gestes utiles.", "Urgent · votre prestataire est prévenu")
+        } else {
+            ("Appelez tout de suite la personne qui s'occupe de votre informatique et montrez-lui ce message.", "Urgent · appelez votre prestataire")
+        };
         let corps = format!(
             "{}{}{}{}<ol style=\"margin:0 0 14px;padding-left:22px\">{gestes}</ol>{}{}{}",
             mascotte(),
             titre(&f.titre),
-            para("Votre prestataire vient d'être prévenu. En l'attendant, voici les gestes utiles."),
+            para(prevenu),
             sous_titre("Que faire maintenant ?"),
             sous_titre("Que s'est-il passé ?"),
             para(&f.passe),
             para(&f.pourquoi)
         ) + &if contact.is_empty() { String::new() } else { format!("{}{}", sous_titre("Besoin de parler à quelqu'un ?"), para(&contact)) }
             + &bouton(&lien, "Voir le détail", NUIT);
-        let texte = format!("{}\n\nVotre prestataire vient d'être prévenu.\n\nQue faire maintenant ?\n{}\n\nQue s'est-il passé ?\n{}\n\n{}\n\n{contact}\nDétail : {lien}\n", f.titre, numerotes(&f.gestes), f.passe, f.pourquoi);
-        assembler(c, dest, &format!("Urgent : {}", f.titre), texte, cadre(ROUGE, "Urgent · votre prestataire est prévenu", &corps, &pied), Some("alerte"))
+        let texte = format!("{}\n\n{prevenu}\n\nQue faire maintenant ?\n{}\n\nQue s'est-il passé ?\n{}\n\n{}\n\n{contact}\nDétail : {lien}\n", f.titre, numerotes(&f.gestes), f.passe, f.pourquoi);
+        assembler(c, dest, &format!("Urgent : {}", f.titre), texte, cadre(ROUGE, bandeau, &corps, &pied), Some("alerte"))
     } else {
         let question = if f.question.is_empty() { "Ce comportement est-il normal ?" } else { &f.question };
         let corps = format!(
@@ -329,12 +334,12 @@ fn composer_dossier(c: &Connection, d: &Dossier, id: i64, base: &str, ent: &str,
             format!(
                 r#"<tr><td style="padding:8px 10px 8px 0;white-space:nowrap;vertical-align:top;color:{ARDOISE};{mono}">{}</td><td style="padding:8px 0;border-bottom:1px solid #E2E8F0">{}<br><span style="color:{ARDOISE};{mono};word-break:break-all">{}</span></td></tr>"#,
                 horloge::precise(x["ts"].as_i64().unwrap_or(0)),
-                html(x["phrase"].as_str().unwrap_or("")),
+                texte_html(x["phrase"].as_str().unwrap_or("")),
                 html(&brut(x).chars().take(400).collect::<String>())
             )
         })
         .collect();
-    let verifs: String = d.technique.verifications.iter().map(|v| format!(r#"<li style="margin:0 0 8px">{}</li>"#, html(v))).collect();
+    let verifs: String = d.technique.verifications.iter().map(|v| format!(r#"<li style="margin:0 0 8px">{}</li>"#, texte_html(v))).collect();
     let lien = format!("{base}/alertes/{id}");
     let corps = format!(
         "{}{}<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 6px\">{tableau}</table>{}{}{}<ul style=\"margin:0;padding-left:20px\">{verifs}</ul>{}<ul style=\"margin:0;padding-left:20px\">{signaux}</ul>{}<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">{chrono}</table>{}",

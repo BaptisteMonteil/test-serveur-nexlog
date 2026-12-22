@@ -5,7 +5,7 @@ import { api, bouton, champ, formulaire, h, icone, nox, remplir } from './outils
 const decor = (titre, texte, taille = 300) =>
   h('div', { class: 'entree-decor' }, h('img', { src: '/images/logo-clair.svg', alt: 'Nexlog', width: 170, height: 48, class: 'entree-logo' }), h('div', { class: 'entree-slogan' }, h('p', { class: 'geant' }, titre), h('p', null, texte)), nox('veille', taille));
 
-export function afficherConnexion(app, accueil, suite) {
+export function afficherConnexion(app, suite) {
   const code = h('div', { hidden: true }, champ('code', 'Code à six chiffres de votre téléphone', { clavier: 'numeric', auto: 'one-time-code', max: 6 }));
   const f = formulaire([
     champ('identifiant', 'Identifiant', { requis: true, auto: 'username', premier: true }),
@@ -26,7 +26,7 @@ export function afficherConnexion(app, accueil, suite) {
       h('div', { class: 'entree-boite' },
         h('h1', null, 'Bonjour'),
         h('span', { class: 'trait' }),
-        h('p', { class: 'chapeau' }, accueil.entreprise ? `Connectez-vous pour voir la sécurité de ${accueil.entreprise}.` : 'Connectez-vous pour voir la sécurité de votre entreprise.'),
+        h('p', { class: 'chapeau' }, 'Connectez-vous pour voir où en est la sécurité de votre entreprise.'),
         f,
         h('details', { class: 'discret' }, h('summary', null, 'Mot de passe oublié ?'),
           h('p', null, 'Votre administrateur Nexlog peut le remplacer dans Réglages, rubrique Utilisateurs.'),

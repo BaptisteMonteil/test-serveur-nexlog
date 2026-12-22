@@ -574,3 +574,21 @@ fn escalade_sans_reponse() {
     b.tic(a(9, 15, 0, 0));
     assert_eq!(b.courriels().iter().filter(|c| c.0 == "dossier").count(), 1);
 }
+
+#[test]
+fn machines_clonees_et_reinstallees() {
+    let mut c = Connection::open_in_memory().unwrap();
+    base::migrer(&mut c).unwrap();
+    let t = a(16, 10, 0, 0);
+    let poser = |nom: &str, empreinte: &str, t: i64| {
+        let e = EtatAgent { nom: nom.into(), ..Default::default() };
+        enregistrer_agent(&c, "meme-disque", &e, "", empreinte, 0, t).unwrap()
+    };
+    let modele = poser("VM-1", "a", t);
+    let copie = poser("VM-2", "b", t + 60_000);
+    assert_ne!(modele, copie, "deux copies d'une même machine virtuelle sont deux machines");
+    assert_eq!(poser("vm-2", "c", t + 120_000), copie, "réinstallée, la copie garde sa ligne");
+    assert_eq!(poser("VM-1", "d", t + 180_000), modele);
+    // Renommée puis réinstallée longtemps après : c'est toujours la même.
+    assert_eq!(poser("SRV-NOUVEAU", "e", t + 30 * JOUR), modele);
+}

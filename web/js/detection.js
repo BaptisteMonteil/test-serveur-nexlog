@@ -25,7 +25,7 @@ function regle(r) {
       h('span', { class: 'cote discret' }, r.signaux > 0 ? [pluriel(r.signaux, 'fois', 'fois'), r.alertes > 0 && `, ${pluriel(r.alertes, 'alerte', 'alertes')}`] : 'jamais vue'),
       !r.active && h('span', { class: 'etiquette gris' }, 'Désactivée'), icone('bas', 20)),
     h('div', { class: 'regle-corps' },
-      h('p', null, h('strong', null, 'Exemple d\'alerte : '), `« ${r.exemple} »`),
+      h('p', null, h('strong', null, 'Exemple d\'alerte : '), r.exemple),
       r.pourquoi && h('p', null, r.pourquoi),
       !r.scenario && [h('p', null, `Gravité de départ : ${r.score} sur 100. Le contexte la fait varier :`),
         r.facteurs.length > 0 && h('ul', { class: 'facteurs' }, r.facteurs.map((f) => h('li', { class: f.points > 0 ? 'plus' : 'moins' }, h('b', null, `${f.points > 0 ? '+' : '\u2212'}${Math.abs(f.points)}`), h('span', null, f.texte))))],
@@ -77,7 +77,7 @@ function ajouterException(ctx, d, machines) {
       fermer();
       await ctx.recharger();
     }, { avant: bouton('Annuler', 'clair', fermer) }),
-  ], { classe: 'grand' });
+  ], { classe: 'large' });
 }
 
 async function exceptions(zone, ctx) {
@@ -124,7 +124,7 @@ async function ecartes(zone) {
 }
 
 export async function afficher(zone, [onglet], ctx) {
-  const corps = h('div');
+  const corps = h('div', { class: 'corps-onglet' });
   const f = { exceptions, habitudes, ecartes }[onglet] || regles;
   await f(corps, ctx);
   const ici = onglet && f !== regles ? `/detection/${onglet}` : '/detection';

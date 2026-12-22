@@ -9,7 +9,10 @@ logsource: {product: nexlog}
 detection:
   demarrage:
     action: demarrage_auto
-  condition: demarrage
+  # Le programme suspect a sa propre règle (NX-PRG-08).
+  suspect:
+    commande|contains: ['powershell', 'pwsh', 'cmd.exe /c', 'cmd /c', 'mshta', 'wscript', 'cscript', 'regsvr32', '\Temp\', '\Users\Public\', '\Downloads\', 'http://', 'https://', '.vbs', '.hta']
+  condition: demarrage and not suspect
 level: low
 falsepositives:
   - Teams, OneDrive, pilote d'imprimante, etc.

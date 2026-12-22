@@ -21,7 +21,6 @@ pub type Fait = (usize, EvenementBrut<'static>);
 
 pub struct Machine {
     pub nom: &'static str,
-    pub surnom: &'static str,
     pub role: &'static str,
     pub os: &'static str,
     pub systeme: &'static str,
@@ -32,8 +31,8 @@ pub struct Machine {
 }
 
 const WIN11: &str = "Windows 11 Pro 24H2 (build 26100)";
-const fn poste(nom: &'static str, surnom: &'static str, ip: &'static str, personne: &'static str, importante: bool) -> Machine {
-    Machine { nom, surnom, role: "poste", os: "windows", systeme: WIN11, ip, personne, importante }
+const fn poste(nom: &'static str, ip: &'static str, personne: &'static str, importante: bool) -> Machine {
+    Machine { nom, role: "poste", os: "windows", systeme: WIN11, ip, personne, importante }
 }
 
 pub const FICHIERS: usize = 0;
@@ -45,13 +44,13 @@ pub const ATELIER: usize = 5;
 pub const VENTES: usize = 6;
 
 pub const PARC: [Machine; 7] = [
-    Machine { nom: "SRV-FICHIERS", surnom: "Serveur de fichiers", role: "serveur", os: "windows", systeme: "Windows Server 2022 Standard 21H2 (build 20348)", ip: "192.168.1.10", personne: "", importante: true },
-    Machine { nom: "srv-web", surnom: "Site Internet", role: "serveur", os: "linux", systeme: "Debian GNU/Linux 13 (trixie)", ip: "192.168.1.11", personne: "", importante: false },
-    poste("PC-COMPTA", "Comptabilité", "192.168.1.21", "sandrine", true),
-    poste("PC-DIRECTION", "Portable de la direction", "192.168.1.22", "p.martin", false),
-    poste("PC-ACCUEIL", "Accueil", "192.168.1.23", "lea", false),
-    poste("PC-ATELIER", "Atelier", "192.168.1.24", "atelier", false),
-    poste("PC-VENTES", "Bureau des ventes", "192.168.1.25", "karim", false),
+    Machine { nom: "SRV-FICHIERS", role: "serveur", os: "windows", systeme: "Windows Server 2022 Standard 21H2 (build 20348)", ip: "192.168.1.10", personne: "", importante: true },
+    Machine { nom: "SRV-WEB", role: "serveur", os: "linux", systeme: "Debian GNU/Linux 13 (trixie)", ip: "192.168.1.11", personne: "", importante: false },
+    poste("PC-COMPTA", "192.168.1.21", "sandrine", true),
+    poste("PC-DIRECTION", "192.168.1.22", "p.martin", false),
+    poste("PC-ACCUEIL", "192.168.1.23", "lea", false),
+    poste("PC-ATELIER", "192.168.1.24", "atelier", false),
+    poste("PC-VENTES", "192.168.1.25", "karim", false),
 ];
 
 /// Ce que l'agent de chaque machine dirait de lui-même.

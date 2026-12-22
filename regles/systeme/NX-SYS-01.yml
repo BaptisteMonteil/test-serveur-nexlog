@@ -17,7 +17,7 @@ falsepositives:
   - Mise à jour ou installation d'un paquet
 nexlog:
   score: 43
-  facteurs: {mise_a_jour: -30, admin_present: -14, hors_horaires: 10}
+  facteurs: {mise_a_jour: -42, admin_present: -14, hors_horaires: 10}
   regrouper: [machine, groupe]
   silence: 2h
   iso27001: ["8.9", "8.16", "8.32"]

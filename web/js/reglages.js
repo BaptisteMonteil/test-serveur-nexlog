@@ -55,7 +55,7 @@ async function courriels(zone, ctx) {
     const [, serveur, port, securite] = FOURNISSEURS[e.target.value];
     if (serveur) { f.elements.smtp_serveur.value = serveur; f.elements.smtp_port.value = port; f.elements.smtp_securite.value = securite; }
   });
-  remplir(zone, lectureSeule(ctx), carte('L\'envoi des e-mails', 'Nexlog envoie ses messages depuis une adresse que vous choisissez. Rien ne passe par un service extérieur à Nexlog.', f),
+  remplir(zone, lectureSeule(ctx), carte('L\'envoi des e-mails', 'Nexlog envoie ses messages avec la messagerie de votre choix, directement depuis ce serveur.', f),
     carte('Vérifier', 'Enregistrez d\'abord, puis envoyez-vous un message.', formulaire(champ('destinataire', 'Envoyer un e-mail d\'essai à', { type: 'email', requis: true, valeur: r.courriel_entreprise || r.courriel_prestataire }), 'Envoyer', async (v) => { await api('POST', '/api/reglages/courriel-test', v); annoncer('E-mail envoyé. Regardez aussi dans les indésirables.'); }, { genre: 'clair' })));
 }
 

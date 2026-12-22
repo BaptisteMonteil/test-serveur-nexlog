@@ -134,9 +134,16 @@ pub struct Dossier {
     pub technique: regles::Technique,
     pub signaux: Vec<Value>,
     pub evenements: Vec<Value>,
+    /// Le prestataire peut être prévenu par e-mail.
+    pub joignable: bool,
 }
 
 /// Rassemble tout ce qu'on sait d'une alerte : sert à la page et aux courriels.
+/// Le prestataire reçoit-il vraiment les dossiers : adresse et envoi réglés ?
+pub fn prestataire_joignable(c: &Connection) -> bool {
+    ["courriel_prestataire", "smtp_serveur"].iter().all(|r| lire_reglage(c, r).is_some_and(|v| !v.is_empty()))
+}
+
 pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
     let machines = noms_machines(c)?;
     let (alerte, regle, signal) = c.query_row(
@@ -217,7 +224,7 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
         let (o, b): (String, String) = (x.get(5)?, x.get(6)?);
         evenements.push(ligne(x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, &o, &b, &machines));
     }
-    let (fiche, mut technique) = match p.trouver(&regle) {
+    let (mut fiche, mut technique) = match p.trouver(&regle) {
         Some(r) => (
             traduction::fiche(r, &valeurs),
             regles::Technique {
@@ -228,7 +235,14 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
         None => (regles::Fiche { titre: alerte["titre"].as_str().unwrap_or("").into(), ..Default::default() }, Default::default()),
     };
     technique.verifications.retain(|t| !t.trim().is_empty());
-    Ok(Dossier { alerte, fiche, technique, signaux, evenements })
+    // Ne jamais promettre un appel que personne ne passera.
+    let joignable = prestataire_joignable(c);
+    if !joignable {
+        for g in fiche.gestes.iter_mut().filter(|g| g.starts_with("Attendez l'appel de votre prestataire")) {
+            *g = "Appelez votre prestataire informatique et montrez-lui cette alerte.".into();
+        }
+    }
+    Ok(Dossier { alerte, fiche, technique, signaux, evenements, joignable })
 }
 
 pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<i64>) -> Rep {
@@ -250,7 +264,7 @@ pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<
             "alerte": d.alerte, "fiche": d.fiche, "technique": d.technique, "signaux": d.signaux, "evenements": d.evenements, "suivi": suivi,
             "courriels": courriels, "iso": regle.map(|r| r.iso.clone()).unwrap_or_default(),
             "faux_positifs": regle.map(|r| r.faux_positifs.clone()).unwrap_or_default(),
-            "contact": { "nom": lire_reglage(c, "prestataire_nom").unwrap_or_default(), "telephone": lire_reglage(c, "prestataire_telephone").unwrap_or_default() },
+            "contact": { "nom": lire_reglage(c, "prestataire_nom").unwrap_or_default(), "telephone": lire_reglage(c, "prestataire_telephone").unwrap_or_default(), "joignable": d.joignable },
         })))
     })
     .await
