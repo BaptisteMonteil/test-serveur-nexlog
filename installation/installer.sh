@@ -67,10 +67,12 @@ if [ ! -f "$ICI/nexlog-serveur" ]; then
 fi
 
 titre "1/4  Programmes"
-chmod 0755 "$ICI/nexlog-serveur"
-"$ICI/nexlog-serveur" version || arreter "le programme ne se lance pas sur ce système (glibc 2.28 ou plus récente requise)."
-systemctl stop nexlog-serveur 2>/dev/null || true
-install -o root -g root -m 0755 "$ICI/nexlog-serveur" "$PROGRAMME"
+# Posé à côté de l'ancien : en cas d'échec, rien n'a changé.
+install -d -m 0755 "$(dirname "$PROGRAMME")"
+trap 'rm -rf "$TMP" "$PROGRAMME.nouveau"' EXIT
+install -o root -g root -m 0755 "$ICI/nexlog-serveur" "$PROGRAMME.nouveau"
+"$PROGRAMME.nouveau" version || arreter "le programme ne se lance pas sur ce système (glibc 2.28 ou plus récente requise)."
+mv -f "$PROGRAMME.nouveau" "$PROGRAMME"
 install -d -m 0755 /usr/share/nexlog/agents
 for f in "$ICI"/agents/*; do
     [ -f "$f" ] && install -o root -g root -m 0644 "$f" /usr/share/nexlog/agents/
@@ -127,8 +129,8 @@ titre "4/4  Surveillance de ce serveur"
 AGENT="/usr/share/nexlog/agents/nexlog-agent-linux-$ARCHI"
 if [ "$AVEC_AGENT" = oui ] && [ -f "$AGENT" ]; then
     id nexlog-agent >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /var/lib/nexlog-agent --shell "$(command -v nologin || echo /usr/sbin/nologin)" --comment "Agent Nexlog" nexlog-agent
-    systemctl stop nexlog-agent 2>/dev/null || true
-    install -o root -g root -m 0755 "$AGENT" /usr/local/bin/nexlog-agent
+    install -o root -g root -m 0755 "$AGENT" /usr/local/bin/nexlog-agent.nouveau
+    mv -f /usr/local/bin/nexlog-agent.nouveau /usr/local/bin/nexlog-agent
     install -o root -g root -m 0644 "$ICI/nexlog-agent.service" /etc/systemd/system/nexlog-agent.service
     install -d -o nexlog-agent -g nexlog-agent -m 0700 /var/lib/nexlog-agent
     if [ ! -f /var/lib/nexlog-agent/identite.pem ]; then

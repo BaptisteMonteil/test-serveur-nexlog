@@ -172,5 +172,7 @@ try {
     $global:LASTEXITCODE = 0
 } catch {
     Write-Host "Installation interrompue : $($_.Exception.Message)" -ForegroundColor Red
+    # Une installation précédente reste en service.
+    if (-not $Desinstaller -and (Test-Path (Join-Path $Donnees 'identite.pem'))) { Start-Service $Service -ErrorAction SilentlyContinue }
     $global:LASTEXITCODE = 1
 }

@@ -4,16 +4,18 @@ on:
     branches: [main, ci-windows]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
-  group: verifications-${{ github.ref }}
+  group: verifications-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
 
 jobs:
   linux:
+    name: Tests du serveur, de l'agent et des règles
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -29,8 +31,11 @@ jobs:
         run: cargo test --locked --profile essai
       - name: Règles
         run: cargo run --locked --profile essai -p nexlog-serveur -- regles regles
+      - name: Scripts
+        run: shellcheck installation/*.sh outils/ci/*.sh
 
   windows:
+    name: Essai complet sous Windows Server
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -49,10 +54,72 @@ jobs:
       - name: Essai complet
         shell: powershell
         run: ./outils/ci/essai-windows.ps1 -Serveur target/essai/nexlog-serveur.exe -Agent target/essai/nexlog-agent.exe
-      - name: Conserver les résultats
-        if: always()
-        uses: actions/upload-artifact@v4
+
+  # L'agent Windows livré est compilé sous Windows, bibliothèques comprises.
+  agent-windows:
+    name: Agent Windows à livrer
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
         with:
-          name: essai-windows
-          path: resultats
-          retention-days: 7
+          path: |
+            ~/.cargo/registry
+            target
+          key: agent-windows-${{ hashFiles('Cargo.lock') }}
+      - run: rustup update stable --no-self-update; rustup default stable
+      - run: cargo build --locked --release -p nexlog-agent
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-windows
+          path: target/release/nexlog-agent.exe
+          retention-days: 3
+
+  paquets:
+    name: Archives à installer
+    needs: agent-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: paquets-${{ hashFiles('Cargo.lock') }}
+      - run: |
+          rustup update stable --no-self-update && rustup default stable
+          rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+          pip install --break-system-packages ziglang==0.15.1 cargo-zigbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-windows
+          path: agent-windows
+      - run: outils/empaqueter.sh agent-windows/nexlog-agent.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquets
+          path: dist
+          retention-days: 3
+
+  installation:
+    name: Installation et attaque sur ${{ matrix.image }}
+    needs: paquets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:13', 'debian:12', 'ubuntu:24.04']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquets
+          path: dist
+      - run: sudo apt-get install -y -q sshpass jq
+      - run: sudo outils/ci/essai-docker.sh ${{ matrix.image }} dist/nexlog-linux-x86_64.tar.gz

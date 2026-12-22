@@ -39,36 +39,40 @@ case "$(uname -m)" in
     *) arreter "processeur $(uname -m) non pris en charge." ;;
 esac
 
+# Le nouveau programme est posé à côté de l'ancien, qui tourne jusqu'au bout : si
+# quelque chose échoue, la machine reste surveillée comme avant.
+NOUVEAU="$PROGRAMME.nouveau"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP" "$NOUVEAU"' EXIT
 recuperer() {
     curl -fsSk --connect-timeout 15 --pinnedpubkey "sha256//$CLE_WEB" -o "$2" "$WEB/installation/$1" ||
         arreter "téléchargement de $1 impossible depuis $WEB."
 }
 
 dire "1/4  Téléchargement de l'agent"
-recuperer "paquets/nexlog-agent-linux-$ARCHI" "$TMP/nexlog-agent"
+mkdir -p "$(dirname "$PROGRAMME")"
+recuperer "paquets/nexlog-agent-linux-$ARCHI" "$NOUVEAU"
 recuperer "nexlog-agent.service" "$TMP/nexlog-agent.service"
-chmod 0755 "$TMP/nexlog-agent"
-"$TMP/nexlog-agent" version >/dev/null 2>&1 || arreter "le programme ne se lance pas sur ce système (glibc 2.28 ou plus récente requise)."
+chown root:root "$NOUVEAU"
+chmod 0755 "$NOUVEAU"
+"$NOUVEAU" version >/dev/null 2>&1 || arreter "le programme ne se lance pas sur ce système (glibc 2.28 ou plus récente requise)."
 
 dire "2/4  Préparation du compte de service"
 if ! id nexlog-agent >/dev/null 2>&1; then
     NOLOGIN="$(command -v nologin || echo /usr/sbin/nologin)"
     useradd --system --no-create-home --home-dir "$DONNEES" --shell "$NOLOGIN" --comment "Agent Nexlog" nexlog-agent
 fi
-systemctl stop nexlog-agent 2>/dev/null || true
-install -o root -g root -m 0755 "$TMP/nexlog-agent" "$PROGRAMME"
-install -o root -g root -m 0644 "$TMP/nexlog-agent.service" "$SERVICE"
 install -d -o nexlog-agent -g nexlog-agent -m 0700 "$DONNEES"
 
 if [ "$ACTION" != "--mettre-a-jour" ]; then
     dire "3/4  Enregistrement auprès de Nexlog"
-    "$PROGRAMME" enroler --serveur "$AGENTS" --empreinte "$AUTORITE" --jeton "$ACTION" || exit 1
+    "$NOUVEAU" enroler --serveur "$AGENTS" --empreinte "$AUTORITE" --jeton "$ACTION" || exit 1
     chown -R nexlog-agent:nexlog-agent "$DONNEES"
 fi
 
 dire "4/4  Démarrage"
+mv -f "$NOUVEAU" "$PROGRAMME"
+install -o root -g root -m 0644 "$TMP/nexlog-agent.service" "$SERVICE"
 systemctl daemon-reload
 systemctl enable --quiet nexlog-agent
 systemctl restart nexlog-agent
