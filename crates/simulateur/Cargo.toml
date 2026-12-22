@@ -4,5 +4,22 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+# La bibliothèque imagine l'entreprise et les attaques ; le serveur s'en sert pour
+# sa démonstration. Le programme, lui, les envoie par le réseau comme de vrais agents.
+[lib]
+name = "nexlog_simulateur"
+
+[[bin]]
+name = "nexlog-simulateur"
+path = "src/main.rs"
+required-features = ["reseau"]
+
+[features]
+default = ["reseau"]
+reseau = ["dep:serde_json", "dep:rustls", "dep:rcgen"]
+
 [dependencies]
 nexlog-commun.workspace = true
+serde_json = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+rcgen = { workspace = true, optional = true }

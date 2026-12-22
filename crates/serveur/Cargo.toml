@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 nexlog-commun.workspace = true
+nexlog-simulateur = { path = "../simulateur", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }

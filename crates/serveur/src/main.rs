@@ -5,6 +5,7 @@ mod agents_api;
 mod base;
 mod config;
 mod courrier;
+mod demo;
 mod entretien;
 mod etat;
 mod fil;
@@ -36,6 +37,7 @@ Utilisation : nexlog-serveur [--config FICHIER] COMMANDE
   mot-de-passe IDENTIFIANT    remplace le mot de passe d'un utilisateur
   regles [DOSSIER]            vérifie les règles livrées et celles du dossier
   archives                    vérifie l'intégrité des archives
+  demo [DOSSIER]              montre Nexlog avec une entreprise fictive (port 9443)
   empreinte                   affiche l'empreinte de l'autorité de certification
   version                     affiche la version
 ";
@@ -52,6 +54,18 @@ fn main() -> ExitCode {
         chemin = PathBuf::from(args.remove(i + 1));
         args.remove(i);
     }
+    if args.first().map(|a| a == "demo").unwrap_or(false) {
+        let option = |n: &str| args.iter().position(|a| a == n).and_then(|i| args.get(i + 1)).cloned();
+        let dossier = args.get(1).filter(|a| !a.starts_with("--"));
+        let r = demo::configurer(dossier, option("--port").and_then(|p| p.parse().ok()).unwrap_or(9443)).and_then(|c| demarrer(c, Some(option("--mot-de-passe"))));
+        return match r {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let config = match Config::charger(&chemin) {
         Ok(c) => c,
         Err(e) => {
@@ -61,7 +75,7 @@ fn main() -> ExitCode {
     };
     systeme::prendre_identite(&config.donnees);
     let r = match args.first().map(|s| s.as_str()).unwrap_or("demarrer") {
-        "demarrer" => demarrer(config),
+        "demarrer" => demarrer(config, None),
         "code" => afficher_code(&config),
         "jeton" => creer_jeton(&config, args.get(1), args.get(2)),
         "mot-de-passe" => mot_de_passe(&config, args.get(1)),
@@ -187,8 +201,22 @@ fn verifier_archives(config: &Config) -> Result<(), String> {
     Err(format!("{} problème(s) dans les archives", p.len()))
 }
 
-fn demarrer(config: Config) -> Result<(), String> {
-    let c = ouvrir_base(&config, Usage::Moteur)?;
+/// `demonstration` : préparer d'abord l'entreprise fictive (et son mot de passe).
+fn demarrer(config: Config, demonstration: Option<Option<String>>) -> Result<(), String> {
+    let mut c = ouvrir_base(&config, Usage::Moteur)?;
+    let suite = match demonstration {
+        None => None,
+        Some(mdp) => {
+            let mdp = match mdp {
+                Some(m) => m,
+                None => web::machines::nouveau_jeton().map_err(|e| e.1)?[..13].to_string(),
+            };
+            let s = demo::preparer(&config, c, &mdp)?;
+            println!("\nOuvrez {} — identifiant : demo — mot de passe : {mdp}", adresse_console(&config));
+            c = ouvrir_base(&config, Usage::Moteur)?;
+            Some(s)
+        }
+    };
     let console = fil::machine_console(&c).map_err(|e| e.to_string())?;
     if let Some(code) = preparer_code(&config, &c)? {
         println!("Première utilisation : ouvrez {} et saisissez le code {code}", adresse_console(&config));
@@ -254,6 +282,10 @@ fn demarrer(config: Config) -> Result<(), String> {
             config.port_agents()
         );
         systeme::pret();
+        if let Some(s) = suite {
+            let e = etat.clone();
+            std::thread::spawn(move || demo::animer(e, s));
+        }
         systeme::attendre_arret().await;
         println!("Arrêt demandé, enregistrement en cours");
         let (t, r) = tokio::sync::oneshot::channel();

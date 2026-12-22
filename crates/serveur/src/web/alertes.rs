@@ -6,7 +6,7 @@ use crate::base::{journaliser, lire_reglage};
 use crate::etat::{Echec, Etat, Message};
 use crate::moteur::evenement::{Action, Evenement, Famille};
 use crate::moteur::facteurs::{Facteur, Tactique};
-use crate::moteur::regles::{self, Paquet};
+use crate::moteur::regles::{self, Champ, Paquet};
 use crate::moteur::{normaliser, relire_brut};
 use crate::traduction;
 use axum::extract::{Path, Query, State};
@@ -258,15 +258,14 @@ pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<
 
 // ───────────────────────────── Actions ─────────────────────────────
 
-fn suivre(c: &Connection, id: i64, auteur: &str, genre: &str, texte: &str) -> rusqlite::Result<()> {
-    c.execute("INSERT INTO suivi(alerte,ts,auteur,genre,texte) VALUES(?1,?2,?3,?4,?5)", params![id, maintenant_ms(), auteur, genre, texte])?;
+fn suivre(c: &Connection, id: i64, t: i64, auteur: &str, genre: &str, texte: &str) -> rusqlite::Result<()> {
+    c.execute("INSERT INTO suivi(alerte,ts,auteur,genre,texte) VALUES(?1,?2,?3,?4,?5)", params![id, t, auteur, genre, texte])?;
     Ok(())
 }
 
 /// « Oui, c'est nous » ou « Non, je ne sais pas ». Partagé entre la console et
 /// les liens reçus par courriel. Renvoie vrai s'il faut retenir l'habitude.
-pub fn enregistrer_reponse(c: &mut Connection, id: i64, oui: bool, auteur: &str) -> Result<bool, Echec> {
-    let t = maintenant_ms();
+pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, auteur: &str, t: i64) -> Result<bool, Echec> {
     let tr = c.transaction()?;
     let (niveau, statut): (i64, String) = tr.query_row("SELECT niveau,statut FROM alertes WHERE id=?1", [id], |l| Ok((l.get(0)?, l.get(1)?)))?;
     if matches!(statut.as_str(), "resolue" | "faux_positif") {
@@ -279,21 +278,31 @@ pub fn enregistrer_reponse(c: &mut Connection, id: i64, oui: bool, auteur: &str)
             return Err(Echec::refus("Cette alerte est urgente : seul votre prestataire peut la classer."));
         }
         tr.execute("UPDATE alertes SET reponse='oui', statut='resolue', close=?2, maj=?2, cloture_par=?3 WHERE id=?1", params![id, t, auteur])?;
-        suivre(&tr, id, auteur, "reponse", "Oui, c'est nous. Alerte classée.")?;
-        // Ne pas reposer la même question pendant un mois.
+        suivre(&tr, id, t, auteur, "reponse", "Oui, c'est nous. Alerte classée.")?;
+        // Ne pas reposer la même question. La portée dépend de la question : « ce
+        // serveur est-il visible d'Internet ? » ne concerne pas une adresse précise.
         let mut r = tr.prepare("SELECT DISTINCT regle,agent,compte,ip FROM signaux WHERE alerte=?1 AND score>=30")?;
         let l: Vec<(String, i64, String, String)> = r.query_map([id], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
         drop(r);
-        let nul = |s: &String| if s.is_empty() { None } else { Some(s.clone()) };
-        for (regle, agent, compte, ip) in l.iter().filter(|x| !x.0.starts_with("NX-NEX-99")) {
+        let mut faites: Vec<(String, Option<i64>, Option<String>, Option<String>)> = vec![];
+        for (regle, agent, compte, ip) in l.into_iter().filter(|x| !x.0.starts_with("NX-NEX-99")) {
+            let precise = p.trouver(&regle).and_then(|r| r.oui.as_ref());
+            let garder = |c: Champ| precise.map(|(portee, _)| portee.contains(&c)).unwrap_or(true);
+            let nul = |s: String, c: Champ| Some(s).filter(|s| !s.is_empty() && garder(c));
+            let x = (regle, garder(Champ::Machine).then_some(agent), nul(compte, Champ::Compte), nul(ip, Champ::Ip));
+            if faites.contains(&x) {
+                continue;
+            }
+            let duree = precise.map(|(_, d)| *d).unwrap_or(30 * JOUR);
             tr.execute(
                 "INSERT INTO exceptions(regle,agent,compte,ip,motif,auteur,cree,expire,genre) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,'reponse')",
-                params![regle, agent, nul(compte), nul(ip), format!("Confirmé pour l'alerte n° {id}"), auteur, t, t + 30 * JOUR],
+                params![x.0, x.1, x.2, x.3, format!("Confirmé pour l'alerte n° {id}"), auteur, t, t + duree],
             )?;
+            faites.push(x);
         }
     } else {
         tr.execute("UPDATE alertes SET reponse='non', maj=?2, escalade=COALESCE(escalade,?2) WHERE id=?1", params![id, t])?;
-        suivre(&tr, id, auteur, "reponse", "Non, je ne sais pas. Dossier transmis au prestataire.")?;
+        suivre(&tr, id, t, auteur, "reponse", "Non, je ne sais pas. Dossier transmis au prestataire.")?;
         let p = lire_reglage(&tr, "courriel_prestataire").unwrap_or_default();
         let deja: i64 = tr.query_row("SELECT COUNT(*) FROM courriels WHERE alerte=?1 AND genre='dossier'", [id], |l| l.get(0))?;
         if !p.is_empty() && deja == 0 {
@@ -320,8 +329,8 @@ pub struct Reponse {
 
 pub async fn repondre(State(e): State<Arc<Etat>>, u: Utilisateur, Path(id): Path<i64>, Json(d): Json<Reponse>) -> Rep {
     let oui = d.reponse == "oui";
-    let nom = u.nom.clone();
-    let retenir = e.base(move |c| enregistrer_reponse(c, id, oui, &nom)).await?;
+    let (nom, p) = (u.nom.clone(), paquet(&e));
+    let retenir = e.base(move |c| enregistrer_reponse(c, &p, id, oui, &nom, maintenant_ms())).await?;
     if retenir {
         retenir_habitude(&e, id).await;
     }
@@ -371,7 +380,7 @@ pub async fn statut(State(e): State<Arc<Etat>>, u: Utilisateur, Path(id): Path<i
         if tr.execute(sql, params![id, d.statut, t, u.nom])? == 0 {
             return Err(Echec::absent());
         }
-        suivre(&tr, id, &u.nom, "statut", &if commentaire.is_empty() { format!("{} {phrase}.", u.nom) } else { format!("{} {phrase} : {commentaire}", u.nom) })?;
+        suivre(&tr, id, t, &u.nom, "statut", &if commentaire.is_empty() { format!("{} {phrase}.", u.nom) } else { format!("{} {phrase} : {commentaire}", u.nom) })?;
         if let Some(x) = d.exception.filter(|_| faux) {
             let mut r = tr.prepare("SELECT DISTINCT regle,agent,compte,ip FROM signaux WHERE alerte=?1")?;
             let l: Vec<(String, i64, String, String)> = r.query_map([id], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
@@ -420,7 +429,7 @@ pub async fn note(State(e): State<Arc<Etat>>, u: Utilisateur, Path(id): Path<i64
     }
     e.base(move |c| {
         c.query_row("SELECT id FROM alertes WHERE id=?1", [id], |_| Ok(()))?;
-        suivre(c, id, &u.nom, "note", &t)?;
+        suivre(c, id, maintenant_ms(), &u.nom, "note", &t)?;
         Ok(Json(json!({ "ok": true })))
     })
     .await

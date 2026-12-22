@@ -130,11 +130,12 @@ pub struct Choix {
 
 pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, Form(d): Form<Choix>) -> Response {
     let oui = d.reponse == "oui";
+    let p = paquet(&e);
     let r = e
         .base(move |c| {
             let id = alerte_du_lien(c, &jeton)?;
             let ent = lire_reglage(c, "entreprise").filter(|s| !s.is_empty()).unwrap_or("L'entreprise".into());
-            Ok((id, enregistrer_reponse(c, id, oui, &format!("{ent} (par e-mail)"))?))
+            Ok((id, enregistrer_reponse(c, &p, id, oui, &format!("{ent} (par e-mail)"), maintenant_ms())?))
         })
         .await;
     match r {
@@ -145,7 +146,7 @@ pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, For
             e.recharger().await;
             let _ = e.courrier.try_send(());
             if oui {
-                message("Merci, c'est noté", "L'alerte est classée. Nexlog s'en souviendra et ne vous reposera pas cette question pendant un mois.", "veille")
+                message("Merci, c'est noté", "L'alerte est classée. Nexlog s'en souviendra et ne vous reposera pas la même question.", "veille")
             } else {
                 message("Merci, votre prestataire est prévenu", "Il vient de recevoir un dossier complet. En attendant, ne modifiez rien sur la machine concernée.", "question")
             }

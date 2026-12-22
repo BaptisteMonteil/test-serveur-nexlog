@@ -16,7 +16,7 @@ function question(d, ctx) {
   return h('section', { class: 'carte question-carte' }, nox('question', 150),
     h('div', null, h('h2', null, d.fiche.question),
       h('div', { class: 'actions gauche' }, bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non'))),
-      h('p', { class: 'discret' }, '« Oui » classe l\'alerte, et Nexlog ne reposera pas cette question pendant 30 jours.')));
+      h('p', { class: 'discret' }, '« Oui » classe l\'alerte, et Nexlog ne vous reposera pas la même question.')));
 }
 
 function explications(d) {

@@ -929,6 +929,7 @@ dependencies = [
  "lettre",
  "libc",
  "nexlog-commun",
+ "nexlog-simulateur",
  "qrcodegen",
  "rcgen",
  "regex-lite",
@@ -950,6 +951,9 @@ name = "nexlog-simulateur"
 version = "0.1.0"
 dependencies = [
  "nexlog-commun",
+ "rcgen",
+ "rustls",
+ "serde_json",
 ]
 
 [[package]]

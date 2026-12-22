@@ -147,6 +147,8 @@ struct Ouverte {
     machines: Vec<i64>,
     comptes: Vec<String>,
     ips: Vec<String>,
+    /// Dernière fois que quelqu'un a été prévenu.
+    prevenue: i64,
 }
 
 struct SignalOuvert {
@@ -205,6 +207,8 @@ pub struct Moteur {
     contexte: HashMap<(i64, u8), i64>,
     /// Même fait écrit deux fois par Windows (service créé : 4697 et 7045).
     jumeaux: HashMap<u64, (i64, u32)>,
+    /// Dernière session réseau d'un administrateur, par machine : (date, compte, adresse).
+    sessions_admin: HashMap<i64, (i64, String, String)>,
     stats: HashMap<(i64, i64), Compteurs>,
     /// Vrai si des courriels attendent : réveille le facteur.
     pub courrier: bool,
@@ -227,6 +231,7 @@ impl Moteur {
             positions: HashMap::new(),
             contexte: HashMap::new(),
             jumeaux: HashMap::new(),
+            sessions_admin: HashMap::new(),
             stats: HashMap::new(),
             courrier: false,
         };
@@ -332,6 +337,7 @@ impl Moteur {
                     machines: serde_json::from_str(&l.get::<_, String>(6)?).unwrap_or_default(),
                     comptes: liste(l.get(7)?),
                     ips: liste(l.get(8)?),
+                    prevenue: l.get(1)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -544,6 +550,7 @@ impl Moteur {
         if e.donnees.get("maj") == Some("oui") {
             self.contexte.insert((agent, 0), e.ts);
         }
+        self.situer(&mut e);
         self.annuler(&e)?;
         if self.jumeau(&e) {
             return Ok(());
@@ -565,6 +572,27 @@ impl Moteur {
             self.habitudes.apprendre(&self.base, &e, recent, suspect)?;
         }
         Ok(())
+    }
+
+    /// Un programme lancé à distance (PsExec, WMI, WinRM) ne dit pas d'où : Windows
+    /// a noté juste avant la session réseau de l'administrateur qui l'a lancé.
+    fn situer(&mut self, e: &mut Evenement) {
+        if e.action == Action::ConnexionOk && matches!(e.mode, Mode::Reseau | Mode::Distance) && !e.ip.is_empty() && self.est_admin(e) {
+            self.sessions_admin.insert(e.agent, (e.ts, e.compte.to_string(), e.ip.to_string()));
+            return;
+        }
+        let parent = e.parent.to_ascii_lowercase();
+        let a_distance = e.action == Action::ServiceCree && e.service.to_ascii_uppercase().starts_with("PSEXESVC")
+            || e.action == Action::ProgrammeLance && matches!(parent.as_str(), "psexesvc.exe" | "wmiprvse.exe" | "wsmprovhost.exe" | "winrshost.exe");
+        if !a_distance || !e.ip.is_empty() {
+            return;
+        }
+        if let Some((_, compte, ip)) = self.sessions_admin.get(&e.agent).filter(|(t, ..)| (0..60_000).contains(&(e.ts - t))) {
+            e.ip = ip.clone().into();
+            if e.compte.is_empty() || est_compte_systeme(&e.compte) {
+                e.compte = compte.clone().into();
+            }
+        }
     }
 
     /// Windows écrit certains faits dans deux journaux : n'évaluer que le premier.
@@ -609,6 +637,10 @@ impl Moteur {
             Facteur::IpExterne => e.ip_publique(),
             Facteur::ReseauInterne => !e.ip.is_empty() && !e.ip_publique(),
             Facteur::HorsHoraires => e.hors_horaires,
+            Facteur::Nuit => {
+                let (_, m) = horloge::dans_la_semaine(e.ts);
+                m >= 23 * 60 || m < 5 * 60
+            }
             Facteur::CompteAdmin => self.est_admin(e),
             Facteur::MachineImportante => agent.map(|a| a.importante).unwrap_or(false),
             Facteur::Serveur => e.serveur,
@@ -879,10 +911,11 @@ impl Moteur {
             let commun = |c: &str| !c.is_empty() && !est_compte_systeme(c) && !generique(c) && o.comptes.iter().any(|x| x.eq_ignore_ascii_case(c));
             let meme_compte = commun(&s.compte) || commun(&s.cible);
             let mut lien = meme_ip as i32 * 3 + meme_compte as i32 * 2 + meme_machine as i32;
-            // Passé quelques heures, seul un lien fort (même adresse, ou même compte
-            // sur la même machine) rattache encore à une alerte restée ouverte.
+            // Passé quelques heures, seule la même adresse sur la même machine
+            // rattache encore à une alerte restée ouverte. Un compte ne suffit
+            // pas : la question sans réponse de lundi cacherait l'attaque de jeudi.
             if ecart > FENETRE_INCIDENT {
-                if lien >= 3 && meilleur.map(|(l, _)| lien > l).unwrap_or(true) {
+                if meme_ip && meme_machine && meilleur.map(|(l, _)| lien > l).unwrap_or(true) {
                     meilleur = Some((lien, k));
                 }
                 continue;
@@ -948,6 +981,7 @@ impl Moteur {
             machines: vec![s.agent],
             comptes,
             ips,
+            prevenue: maintenant,
         });
         if niveau > VERT {
             self.compteur(s.agent, s.d.dernier).alertes += 1;
@@ -972,7 +1006,9 @@ impl Moteur {
         let m = o.tactiques.entry(t).or_insert(s.score);
         *m = (*m).max(s.score);
         // Le signal le plus grave donne son texte à l'alerte.
-        if s.score > o.score_principal && !o.regle.starts_with("NX-COR") {
+        let avant = o.niveau;
+        let change = s.score > o.score_principal && !o.regle.starts_with("NX-COR");
+        if change {
             o.score_principal = s.score;
             o.regle = rid.clone();
             self.base.execute("UPDATE alertes SET regle=?2, signal=?3, titre=?4 WHERE id=?1", params![id, rid, sid, titre])?;
@@ -984,7 +1020,12 @@ impl Moteur {
             json!(o.comptes).to_string(),
             json!(o.ips).to_string()
         ])?;
-        self.reevaluer(id, s.d.dernier, maintenant)
+        self.reevaluer(id, s.d.dernier, maintenant)?;
+        // La question a changé depuis le dernier e-mail : la reposer.
+        if change && avant == ORANGE && self.ouvertes[k].niveau == ORANGE && maintenant - self.ouvertes[k].prevenue > 30 * MINUTE {
+            self.prevenir(id, VERT, ORANGE, maintenant)?;
+        }
+        Ok(())
     }
 
     /// Recalcule la gravité d'une alerte à partir de tous ses signaux.
@@ -1072,6 +1113,9 @@ impl Moteur {
     /// Décide qui est prévenu, selon la gravité seule.
     fn prevenir(&mut self, id: i64, ancien: i64, niveau: i64, maintenant: i64) -> rusqlite::Result<()> {
         let (e, p) = (self.reglages.courriel_entreprise.clone(), self.reglages.courriel_prestataire.clone());
+        if let Some(o) = self.ouvertes.iter_mut().find(|o| o.id == id) {
+            o.prevenue = maintenant;
+        }
         let mut poster = |genre: &str, dest: &str, quand: i64| -> rusqlite::Result<()> {
             if !dest.is_empty() {
                 self.base.execute(

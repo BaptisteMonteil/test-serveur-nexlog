@@ -20,6 +20,7 @@ facteurs! {
     // Ce qui aggrave
     IpExterne = "ip_externe", 15, "L'adresse vient d'Internet, pas de votre réseau.";
     HorsHoraires = "hors_horaires", 10, "Cela s'est passé en dehors de vos horaires de travail.";
+    Nuit = "nuit", 6, "C'était en pleine nuit.";
     CompteAdmin = "compte_admin", 10, "Le compte concerné a des droits d'administrateur.";
     MachineImportante = "machine_importante", 10, "Cette machine est marquée comme importante.";
     Serveur = "serveur", 10, "La machine concernée est un serveur.";

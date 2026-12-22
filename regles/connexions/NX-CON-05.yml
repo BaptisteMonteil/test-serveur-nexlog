@@ -22,7 +22,7 @@ nexlog:
   tactique: acces
   habitude: horaire
   nouveau_seulement: true
-  facteurs: {ip_externe: 10, compte_admin: 6, machine_importante: 6}
+  facteurs: {ip_externe: 10, nuit: 6, compte_admin: 6, machine_importante: 6, connexion_locale: -9}
   regrouper: [compte]
   silence: 12h
   iso27001: ["5.15", "8.16"]

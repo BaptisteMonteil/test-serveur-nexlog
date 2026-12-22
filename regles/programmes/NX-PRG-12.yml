@@ -12,7 +12,7 @@ detection:
     service|startswith: PSEXESVC
   wmi:
     action: programme_lance
-    parent: [wmiprvse.exe, wsmprovhost.exe]
+    parent: [psexesvc.exe, wmiprvse.exe, wsmprovhost.exe, winrshost.exe]
     processus: [cmd.exe, powershell.exe, pwsh.exe]
   condition: psexec or wmi
 level: medium
@@ -28,7 +28,7 @@ nexlog:
   fiche:
     titre: "Un autre ordinateur a pris la main sur {machine}"
     question: "Votre prestataire administre-t-il {machine} à distance en ce moment ?"
-    passe: "Le {date}, une commande a été lancée sur {machine} à distance, depuis un autre ordinateur."
+    passe: "Le {date}, une commande a été lancée sur {machine} à distance, depuis un autre ordinateur[[ ({ip})]][[, avec le compte « {compte} »]]."
     pourquoi: "Les prestataires utilisent ces outils tous les jours. Les pirates aussi, pour passer d'un ordinateur au suivant."
     gestes:
       - "Demandez à votre prestataire s'il est en train de travailler sur {machine}."

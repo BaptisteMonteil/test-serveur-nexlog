@@ -424,6 +424,9 @@ pub struct Regle {
     pub annulation: Option<Annulation>,
     pub regrouper: Vec<Champ>,
     pub silence: i64,
+    /// Portée et durée d'un « Oui, c'est nous ». Sans précision : même machine, même
+    /// compte, même adresse, 30 jours.
+    pub oui: Option<(Vec<Champ>, i64)>,
     /// Trop grave pour être masquée par une intervention ou une exception large.
     pub toujours: bool,
     pub fiche: Fiche,
@@ -785,6 +788,7 @@ pub fn lire_regle(yaml: &str, livree: bool) -> Result<Regle, String> {
         annulation: None,
         regrouper: if grouper.is_empty() { vec![Champ::Machine, Champ::Compte] } else { grouper.clone() },
         silence: 3_600_000,
+        oui: None,
         toujours: false,
         fiche: Fiche {
             titre: format!("Activité à vérifier sur {{machine}} : {titre}"),
@@ -849,6 +853,14 @@ fn lire_bloc_nexlog(r: &mut Regle, n: &Map<String, Value>) -> Result<(), String>
             "toujours" => r.toujours = v.as_bool().unwrap_or(false),
             "regrouper" => r.regrouper = liste(Some(v)).iter().map(|s| Champ::depuis(s)).collect(),
             "silence" => r.silence = lire_duree(&texte(v)).ok_or("« silence » invalide (ex. 1h)")?,
+            "oui" => {
+                let o = v.as_object().ok_or("« oui » mal formé")?;
+                let portee: Vec<Champ> = liste(o.get("portee")).iter().map(|s| Champ::depuis(s)).collect();
+                if portee.is_empty() {
+                    return Err("« oui.portee » est vide : la réponse masquerait la règle partout".into());
+                }
+                r.oui = Some((portee, lire_duree(&o.get("duree").map(texte).unwrap_or("30d".into())).ok_or("« oui.duree » invalide")?));
+            }
             "iso27001" => r.iso = liste(Some(v)),
             "annulation" => {
                 let a = v.as_object().ok_or("« annulation » mal formée")?;
