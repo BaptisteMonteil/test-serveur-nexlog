@@ -1,0 +1,41 @@
+name: Publication
+# Une étiquette « v0.2.0 » publie les archives, après toutes les vérifications.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+
+jobs:
+  verifications:
+    uses: ./.github/workflows/verifications.yml
+
+  publier:
+    name: Publier la version
+    needs: verifications
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquets
+          path: dist
+      - name: Créer la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$v\"$" Cargo.toml || { echo "L'étiquette et Cargo.toml n'ont pas la même version."; exit 1; }
+          cp installation/installer.sh dist/
+          awk -v v="## $v" '$0 == v {lire = 1; next} /^## / {lire = 0} lire' docs/VERSIONS.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "Nexlog $v" --notes-file notes.md dist/installer.sh dist/SHA256SUMS dist/nexlog-linux-x86_64.tar.gz dist/nexlog-linux-aarch64.tar.gz
+
+  installation-en-ligne:
+    name: Installer la version publiée sur Debian 13
+    needs: publier
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -q sshpass jq
+      - run: sudo outils/ci/essai-docker.sh debian:13 "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/installer.sh"

@@ -6,6 +6,8 @@
 #
 #   DANS=…/dans.sh IP_SERVEUR=… IP_POSTE=… IP_BUREAU=… IP_PIRATE=… essai-linux.sh ARCHIVE
 #
+# ARCHIVE peut aussi être l'adresse https d'installer.sh : l'essai installe alors la
+# version publiée, comme le ferait un utilisateur.
 # DANS NOM COMMANDE lance une commande dans la machine « serveur » ou « poste ».
 # IP_BUREAU et IP_PIRATE sont deux adresses de la machine qui lance cet essai.
 set -u
@@ -58,9 +60,15 @@ machine() { api GET /api/machines | lire ".machines[] | select(.nom==\"$1\") | .
 actifs() { dans "$1" "systemctl is-active $2" | sort -u | grep -qx active; }
 
 dire "── Installation du serveur"
-dans serveur "rm -rf /root/essai && mkdir -p /root/essai"
-dans serveur "base64 -d > /root/essai/nexlog.tar.gz" < <(base64 "$ARCHIVE")
-dans serveur "cd /root/essai && tar -xzf nexlog.tar.gz && ./nexlog/installer.sh" | tee "$T/installation.txt" | sed 's/^/   /'
+if [[ "$ARCHIVE" == https://* ]]; then
+    INSTALLER="curl -fsSL $ARCHIVE | sh -s --"
+else
+    INSTALLER=/root/essai/nexlog/installer.sh
+    dans serveur "rm -rf /root/essai && mkdir -p /root/essai"
+    dans serveur "base64 -d > /root/essai/nexlog.tar.gz" < <(base64 "$ARCHIVE")
+    dans serveur "cd /root/essai && tar -xzf nexlog.tar.gz"
+fi
+dans serveur "$INSTALLER" | tee "$T/installation.txt" | sed 's/^/   /'
 verifier "serveur et agent local en marche" actifs serveur "nexlog-serveur nexlog-agent"
 CODE="$(grep -oE '[A-Z0-9]{6}-[A-Z0-9]{6}' "$T/installation.txt" | tail -n 1)"
 verifier "code de première connexion affiché" test -n "$CODE"
@@ -129,7 +137,7 @@ verifier "événement survenu pendant l'arrêt de l'agent, reçu une seule fois"
 verifier "événement survenu pendant l'arrêt du serveur, reçu une seule fois" attendre 90 une_fois pendant-arret-serveur
 
 dire "── Mise à jour"
-dans serveur "/root/essai/nexlog/installer.sh" >"$T/maj.txt" 2>&1
+dans serveur "$INSTALLER" >"$T/maj.txt" 2>&1
 verifier "serveur mis à jour, données conservées" test "$(api GET /api/moi | lire .identifiant)" = essai
 MAJ="$(sed 's/ -- .*/ -- --mettre-a-jour/' <<<"$COMMANDE")"
 dans poste "$MAJ" | sed 's/^/   /'
@@ -157,7 +165,7 @@ dans poste "journalctl -u nexlog-agent -p warning --no-pager -o cat | tail -n 12
 
 dire "── Désinstallation"
 dans poste "$(sed 's/ -- .*/ -- --desinstaller/' <<<"$COMMANDE")" | sed 's/^/   /'
-dans serveur "/root/essai/nexlog/installer.sh --desinstaller" | sed 's/^/   /'
+dans serveur "$INSTALLER --desinstaller" | sed 's/^/   /'
 vide() { dans "$1" "ls -d /usr/local/bin/nexlog* /etc/systemd/system/nexlog* /usr/share/nexlog /var/lib/nexlog-agent 2>/dev/null; id nexlog-agent 2>/dev/null; pgrep nexlog" | grep -q . && return 1 || return 0; }
 verifier "rien ne reste sur le poste" vide poste
 verifier "rien ne tourne sur le serveur" vide serveur

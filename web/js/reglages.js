@@ -56,7 +56,9 @@ async function courriels(zone, ctx) {
     if (serveur) { f.elements.smtp_serveur.value = serveur; f.elements.smtp_port.value = port; f.elements.smtp_securite.value = securite; }
   });
   remplir(zone, lectureSeule(ctx), carte('L\'envoi des e-mails', 'Nexlog envoie ses messages avec la messagerie de votre choix, directement depuis ce serveur.', f),
-    carte('Vérifier', 'Enregistrez d\'abord, puis envoyez-vous un message.', formulaire(champ('destinataire', 'Envoyer un e-mail d\'essai à', { type: 'email', requis: true, valeur: r.courriel_entreprise || r.courriel_prestataire }), 'Envoyer', async (v) => { await api('POST', '/api/reglages/courriel-test', v); annoncer('E-mail envoyé. Regardez aussi dans les indésirables.'); }, { genre: 'clair' })));
+    carte('Vérifier', 'Enregistrez d\'abord, puis envoyez-vous un message.', formulaire(champ('destinataire', 'Envoyer un e-mail d\'essai à', { type: 'email', requis: true, valeur: r.courriel_entreprise || r.courriel_prestataire }), 'Envoyer', async (v) => { await api('POST', '/api/reglages/courriel-test', v); annoncer('E-mail envoyé. Regardez aussi dans les indésirables.'); }, { genre: 'clair' })),
+    ctx.technicien && carte('Tester toute la chaîne', 'Nexlog crée une fausse question et vous l\'envoie, comme une vraie. Répondez\u2011y : vous aurez vu tout le trajet, de la détection à la réponse.',
+      bouton('Tester mon installation', 'clair', (e) => agir(e, () => api('POST', '/api/test-installation', {}), 'Question créée. L\'e-mail part dans une minute.'))));
 }
 
 // ───────────── Sensibilité ─────────────
@@ -72,8 +74,7 @@ async function sensibilite(zone, ctx) {
       curseur, h('div', { class: 'curseur-bornes', 'aria-hidden': 'true' }, h('span', null, 'Discret'), h('span', null, 'Équilibré'), h('span', null, 'Attentif')), texte,
       champ('apprentissage_jours', 'Apprendre les habitudes d\'une nouvelle machine pendant', { type: 'number', min: 0, max: 60, valeur: r.apprentissage_jours, unite: 'jours' }),
       champ('silence_minutes', 'S\'inquiéter du silence d\'un serveur après', { type: 'number', min: 3, max: 1440, valeur: r.silence_minutes, unite: 'minutes' }),
-    ], 'Enregistrer', (v) => enregistrer({ sensibilite: Number(v.sensibilite), apprentissage_jours: Number(v.apprentissage_jours), silence_minutes: Number(v.silence_minutes) }))),
-    ctx.technicien && carte('Faire un essai', 'Nexlog crée une fausse alerte, pour vérifier que toute la chaîne fonctionne jusqu\'à l\'e-mail. Répondez-y comme à une vraie.', bouton('Créer une alerte d\'essai', 'clair', (e) => agir(e, () => api('POST', '/api/test-installation'), 'Alerte d\'essai créée : regardez la page Alertes'))));
+    ], 'Enregistrer', (v) => enregistrer({ sensibilite: Number(v.sensibilite), apprentissage_jours: Number(v.apprentissage_jours), silence_minutes: Number(v.silence_minutes) }))));
 }
 
 // ───────────── Conservation ─────────────

@@ -93,6 +93,18 @@ Noter 'Sauvegardes'
 vssadmin.exe delete shadows /all /quiet 2>&1 | Out-Null
 Noter 'Commande cachée'
 powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('$a = 1; Write-Output "essai sans danger"'))) | Out-Null
+Noter 'Virus d''essai (EICAR, sans danger)'
+try {
+    Set-MpPreference -DisableRealtimeMonitoring $false
+    Start-Sleep 8
+    # En deux morceaux : ce script ne doit pas passer lui-même pour un virus.
+    [IO.File]::WriteAllText("$base\eicar.com", 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD' + '-ANTIVIRUS-TEST-FILE!$H+H*')
+    Start-Sleep 6
+    Get-Content "$base\eicar.com" -ErrorAction SilentlyContinue | Out-Null
+    Start-Sleep 10
+} catch { Noter "Defender : $($_.Exception.Message)" }
+$defender = (Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 40 -ErrorAction SilentlyContinue | Where-Object { $_.Id -in 1116, 1117 })
+Noter "Événements de détection de Defender : $(@($defender).Count)"
 Noter 'Antivirus'
 try { Set-MpPreference -DisableRealtimeMonitoring $false; Start-Sleep 8; Set-MpPreference -DisableRealtimeMonitoring $true } catch { Noter "Defender : $($_.Exception.Message)" }
 Start-Sleep 45
@@ -110,6 +122,7 @@ foreach ($x in $a.alertes) { (Api GET "/api/alertes/$($x.id)" | ConvertTo-Json -
 $signaux = Get-ChildItem $Resultats -Filter 'alerte-*.json' | ForEach-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).signaux } | ForEach-Object { $_.regle } | Sort-Object -Unique
 Noter "Règles déclenchées : $($signaux -join ' ')"
 foreach ($r in 'NX-CON-01', 'NX-CPT-02', 'NX-PRG-01', 'NX-PRG-03', 'NX-PRG-05', 'NX-PRG-08', 'NX-PRO-01', 'NX-PRO-10') { Verifier "règle $r" ($signaux -contains $r) }
+if (@($defender).Count) { Verifier "virus d'essai signalé" ($signaux -contains 'NX-PRO-04' -or $signaux -contains 'NX-PRO-03') }
 Verifier "alerte rouge" (@($a.alertes | Where-Object { $_.niveau -eq 2 }).Count -ge 1)
 
 $p = Get-Process nexlog-agent | Where-Object { $_.SessionId -eq 0 } | Select-Object -First 1
@@ -123,6 +136,19 @@ Start-Service NexlogAgent
 Start-Sleep 10
 $j = Api GET '/api/journaux?texte=pendantarret'
 Verifier "événement survenu pendant l'arrêt récupéré une seule fois ($(@($j.evenements | Where-Object { $_.phrase -match 'pendantarret' }).Count))" (@($j.evenements | Where-Object { $_.famille -eq 'comptes' }).Count -ge 1)
+
+# --- Mise à jour, puis commande expirée : l'agent reste en service --------------------
+$sortie = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\Nexlog\agent.ps1' -MettreAJour 2>&1 | Out-String
+Verifier "mise à jour sans nouveau jeton" ($sortie -match "C'est termin" -and (Get-Service NexlogAgent).Status -eq 'Running')
+$expiree = $jeton.windows -replace "jeton='[^']*'", "jeton='aaaaaa-bbbbbb-cccccc-dddddd'"
+[IO.File]::WriteAllText("$base\expiree.ps1", $expiree, (New-Object Text.UTF8Encoding $true))
+$sortie = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$base\expiree.ps1" 2>&1 | Out-String
+Noter $sortie
+Verifier "commande expirée refusée, agent toujours en service" ($sortie -match 'interrompue' -and (Get-Service NexlogAgent).Status -eq 'Running')
+if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) {
+    $sortie = & pwsh.exe -NoProfile -File "$base\expiree.ps1" 2>&1 | Out-String
+    Verifier "PowerShell 7 : message clair" ($sortie -match 'Windows PowerShell')
+}
 
 # --- Désinstallation --------------------------------------------------------------
 $u = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\NexlogAgent').UninstallString

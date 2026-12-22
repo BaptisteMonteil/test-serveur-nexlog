@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/commun", "crates/serveur", "crates/agent", "crates/simulateur"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/BaptisteMonteil/test-serveur-nexlog"
