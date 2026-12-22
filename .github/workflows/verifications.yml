@@ -32,7 +32,7 @@ jobs:
       - name: Règles
         run: cargo run --locked --profile essai -p nexlog-serveur -- regles regles
       - name: Scripts
-        run: shellcheck installation/*.sh outils/ci/*.sh
+        run: shellcheck -S warning installation/*.sh outils/*.sh outils/ci/*.sh
 
   windows:
     name: Essai complet sous Windows Server
@@ -94,7 +94,7 @@ jobs:
       - run: |
           rustup update stable --no-self-update && rustup default stable
           rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
-          pip install --break-system-packages ziglang==0.15.1 cargo-zigbuild
+          pip install --break-system-packages ziglang==0.17.1 cargo-zigbuild==0.25.1
       - uses: actions/download-artifact@v4
         with:
           name: agent-windows

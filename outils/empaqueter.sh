@@ -27,7 +27,7 @@ cp "$AGENT_WINDOWS" dist/agents/nexlog-agent-windows-x86_64.exe
 for a in $CIBLES; do
     d="dist/$a/nexlog"
     mkdir -p "$d"
-    cp -r dist/agents "$d/agents"
+    cp -R dist/agents "$d/agents"
     cp "target/$a-unknown-linux-gnu/release/nexlog-serveur" installation/installer.sh installation/nexlog-serveur.service installation/nexlog-agent.service LICENSE "$d/"
     chmod 0755 "$d/nexlog-serveur" "$d/installer.sh" "$d"/agents/*
     tar --sort=name --owner=0 --group=0 --numeric-owner -C "dist/$a" -czf "dist/nexlog-linux-$a.tar.gz" nexlog
