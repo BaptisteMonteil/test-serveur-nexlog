@@ -117,7 +117,7 @@ fn toutes_les_regles_sont_valides() {
     ids.sort();
     ids.dedup();
     assert_eq!(ids.len(), p.regles.len(), "identifiants en double");
-    let v = json!({"machine":"PC","compte":"a","cible":"b","ip":"1.2.3.4","nombre":3,"distincts":4,"premier":0,"ts":60000,"commande":"c","service":"s",
+    let v = json!({"machine":"ACCUEIL","compte":"a","cible":"b","ip":"1.2.3.4","nombre":3,"distincts":4,"premier":0,"ts":60000,"commande":"c","service":"s",
         "groupe":"g","fichier":"f","appareil":"u","menace":"m","motif":"x","parent":"p","processus":"r","comptes":"a, b","ips":"1.2.3.4","nb_ips":1,"mode":"distance",
         "etapes":"entrée, dissimulation","machines":"PC, SRV"});
     for r in &p.regles {
@@ -133,6 +133,8 @@ fn toutes_les_regles_sont_valides() {
         for t in [&f.titre, &f.question, &f.passe, &f.pourquoi, &f.expert].into_iter().chain(&f.gestes) {
             assert!(!t.contains('{') && !t.contains("[["), "{} : repère mal écrit dans « {t} »", r.id);
             assert!(!t.contains("inconnu ") || r.id.starts_with("NX-SYS"), "{} : repère inconnu dans « {t} »", r.id);
+            // Le nom d'une machine peut commencer par une voyelle.
+            assert!(!t.contains(" de ACCUEIL") && !t.contains(" que ACCUEIL"), "{} : « {t} »", r.id);
             // Charte v2.0 : pas de jargon au premier niveau, pas de promesse de conformité.
             for interdit in ["force brute", "endpoint", "payload", "SIEM", "conforme", "malware", "IOC", "brute"] {
                 assert!(!t.contains(interdit), "{} : « {interdit} » dans « {t} »", r.id);

@@ -58,6 +58,20 @@ fn valeur(nom: &str, v: &Value) -> Option<String> {
     }
 }
 
+/// Commence par une voyelle. Un « h » ne compte pas : rien ne dit s'il est muet.
+fn voyelle(nom: &str) -> bool {
+    nom.chars().next().is_some_and(|c| "aeiouàâäéèêëîïôöùûüœæ".contains(c.to_lowercase().next().unwrap_or(c)))
+}
+
+/// « de » devant un nom : « de PC-COMPTA », « d'ACCUEIL », « du système ».
+pub fn de(nom: &str) -> String {
+    match nom.strip_prefix("le ") {
+        Some(suite) => format!("du {suite}"),
+        None if voyelle(nom) => format!("d'{nom}"),
+        None => format!("de {nom}"),
+    }
+}
+
 /// Remplit un modèle. `{compte}` est remplacé par sa valeur ; un passage entre
 /// `[[` et `]]` disparaît si l'une de ses informations manque.
 pub fn remplir(modele: &str, v: &Value) -> String {
@@ -72,7 +86,14 @@ pub fn remplir(modele: &str, v: &Value) -> String {
                 return (r, complet);
             };
             match valeur(&reste[i + 1..i + j], v) {
-                Some(x) => r.push_str(&x),
+                Some(x) => {
+                    // « l'antivirus de {machine} » : « l'antivirus d'ACCUEIL ».
+                    if voyelle(&x) && (r.ends_with(" de ") || r.ends_with(" que ")) {
+                        r.truncate(r.len() - 2);
+                        r.push('\'');
+                    }
+                    r.push_str(&x)
+                }
                 None => {
                     complet = false;
                     r.push_str("inconnu");
@@ -163,7 +184,7 @@ pub fn evenement(e: &Evenement) -> String {
         },
         Action::ConnexionEchec if e.nombre > 1 => format!("{} connexions refusées pour {compte}{depuis}{raison}", e.nombre),
         Action::ConnexionEchec => format!("Connexion refusée pour {compte}{depuis}{raison}"),
-        Action::ConnexionAbandon => format!("Une connexion de {compte}{depuis} n'a pas abouti"),
+        Action::ConnexionAbandon => format!("Une connexion {}{depuis} n'a pas abouti", de(&compte)),
         Action::Deconnexion => format!("{} s'est déconnecté", maj(compte)),
         Action::CompteVerrouille => {
             let d = if e.appareil.is_empty() { String::new() } else { format!(", depuis l'ordinateur {}", e.appareil) };
@@ -175,8 +196,8 @@ pub fn evenement(e: &Evenement) -> String {
         Action::CompteSupprime => format!("Le compte {cible} a été supprimé{}", par(&e.compte)),
         Action::CompteActive => format!("Le compte {cible} a été activé{}", par(&e.compte)),
         Action::CompteDesactive => format!("Le compte {cible} a été désactivé{}", par(&e.compte)),
-        Action::MdpChange => format!("Le mot de passe de {cible} a été changé"),
-        Action::MdpReinitialise => format!("Le mot de passe de {cible} a été réinitialisé{}", par(&e.compte)),
+        Action::MdpChange => format!("Le mot de passe {} a été changé", de(&cible)),
+        Action::MdpReinitialise => format!("Le mot de passe {} a été réinitialisé{}", de(&cible), par(&e.compte)),
         Action::GroupeAjout => format!("{} a été ajouté au groupe « {} »{}", maj(cible), e.groupe, par(&e.compte)),
         Action::GroupeRetrait => format!("{} a été retiré du groupe « {} »{}", maj(cible), e.groupe, par(&e.compte)),
         Action::ElevationOk => {
@@ -280,5 +301,14 @@ mod tests {
         assert_eq!(remplir("{origine}", &v), "2 adresses différentes");
         assert_eq!(remplir("Accolade { seule", &v), "Accolade { seule");
         assert_eq!(remplir("Crochets [[ ouverts", &v), "Crochets [[ ouverts");
+    }
+
+    #[test]
+    fn de_devant_une_voyelle() {
+        let accueil = json!({"machine": "ACCUEIL"});
+        assert_eq!(remplir("L'antivirus de {machine} est coupé. Tant que {machine} reste allumé…", &accueil), "L'antivirus d'ACCUEIL est coupé. Tant qu'ACCUEIL reste allumé…");
+        assert_eq!(remplir("L'antivirus de {machine}", &json!({"machine": "PC-COMPTA"})), "L'antivirus de PC-COMPTA");
+        assert_eq!(remplir("L'antivirus de {machine}", &json!({})), "L'antivirus d'une machine");
+        assert_eq!([de("Émile"), de("le système"), de("HP-2"), de("votre entreprise")], ["d'Émile", "du système", "de HP-2", "de votre entreprise"]);
     }
 }

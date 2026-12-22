@@ -268,6 +268,7 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
         for g in fiche.gestes.iter_mut().filter(|g| g.starts_with("Attendez l'appel de votre prestataire")) {
             *g = "Appelez votre prestataire informatique et montrez-lui cette alerte.".into();
         }
+        fiche.expert = fiche.expert.replace("votre prestataire est déjà prévenu", "appelez votre prestataire informatique");
     }
     aussi.retain(|x| x.1 != principale);
     aussi.sort_by_key(|x| -x.0);

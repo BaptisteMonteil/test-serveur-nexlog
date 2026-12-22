@@ -1,6 +1,6 @@
 // Le rapport du mois : une page à imprimer ou à garder en PDF.
 
-import { bouton, date, duree, etiquette, h, icone, lien, lire, nombre, pluriel, remplir, requete, titrePage } from './outils.js';
+import { bouton, date, de, duree, etiquette, h, icone, lien, lire, nombre, pluriel, remplir, requete, titrePage } from './outils.js';
 
 const mois = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
@@ -45,5 +45,5 @@ export async function afficher(zone) {
       lien(`/rapport?mois=${avant}`, { class: 'rond', 'aria-label': 'Mois précédent' }, icone('retour', 20)), h('span', null, r.nom),
       apres <= mois(new Date()) ? lien(`/rapport?mois=${apres}`, { class: 'rond', 'aria-label': 'Mois suivant' }, icone('droite', 20)) : h('span', { class: 'rond inactif' }, icone('droite', 20))),
     feuille(r));
-  return { titre: `Rapport de ${r.nom}` };
+  return { titre: `Rapport ${de(r.nom)}` };
 }

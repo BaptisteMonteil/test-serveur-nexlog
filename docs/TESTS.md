@@ -6,7 +6,7 @@ GitHub relance tout à chaque envoi (`.github/workflows/verifications.yml`) :
 
 | Essai | Contenu |
 |---|---|
-| Essais du code | 87 essais : règles, corrélation, exceptions, protocole, dates, mots de passe, archives |
+| Essais du code | 89 essais : règles, corrélation, exceptions, protocole, dates, mots de passe, archives |
 | Fausses alertes | 270 jours d'activité ordinaire simulée |
 | Attaques | 13 attaques simulées, trois variantes chacune |
 | Dépendances | aucune faille connue dans la base RustSec |

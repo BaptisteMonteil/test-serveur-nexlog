@@ -135,6 +135,8 @@ export function requete(o) {
 
 const N = new Intl.NumberFormat('fr-FR');
 export const nombre = (n) => N.format(n || 0);
+// « de » devant un nom : « de PC-COMPTA », « d'ACCUEIL », « d'avril ».
+export const de = (nom) => (/^[aeiouàâäéèêëîïôöùûüœæ]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
 export const pluriel = (n, un, plusieurs) => `${nombre(n)} ${Math.abs(n) >= 2 ? plusieurs : un}`;
 
 const heure = (d) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;

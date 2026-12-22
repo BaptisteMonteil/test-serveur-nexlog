@@ -5,6 +5,7 @@ use crate::base::{ecrire_reglage, lire_reglage, ouvrir, Usage};
 use crate::etat::Etat;
 use crate::horloge;
 use crate::moteur::regles::Paquet;
+use crate::traduction::de;
 use crate::web::alertes::{dossier, paquet, Dossier};
 use crate::web::fichier_integre;
 use crate::web::reglages::nombre;
@@ -277,7 +278,7 @@ fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, 
         (false, false) => format!("{nom} : {tel}"),
     };
     let gestes: String = f.gestes.iter().map(|g| format!(r#"<li style="margin:0 0 8px">{}</li>"#, texte_html(g))).collect();
-    let pied = format!("Nexlog surveille les ordinateurs de {} et vous écrit seulement quand c'est utile.<br>{}", html(&ent), texte_html(&contact));
+    let pied = texte_html(&format!("Nexlog surveille les ordinateurs {} et vous écrit seulement quand c'est utile.", de(&ent))) + "<br>" + &texte_html(&contact);
     if niveau >= 2 {
         let (prevenu, bandeau) = if d.joignable {
             ("Votre prestataire vient d'être prévenu. En l'attendant, voici les gestes utiles.", "Urgent · votre prestataire est prévenu")
@@ -310,8 +311,9 @@ fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, 
                 format!("\n\n{debut}\n- {}\n{fin}", d.aussi.join("\n- ")),
             )
         };
+        let suite = if d.joignable { "\u{a0}: votre prestataire vérifiera." } else { ", puis parlez-en à la personne qui s’occupe de votre informatique." };
         let corps = format!(
-            "{}{}{}{aussi}<p style=\"margin:4px 0 6px\">{}{}</p><p style=\"margin:0 0 18px;color:{ARDOISE};font-size:14px\">Un clic ouvre une page de confirmation. Dans le doute, choisissez « Non / Je ne sais pas » : votre prestataire vérifiera.</p>{}{}<ol style=\"margin:0 0 14px;padding-left:22px\">{gestes}</ol>",
+            "{}{}{}{aussi}<p style=\"margin:4px 0 6px\">{}{}</p><p style=\"margin:0 0 18px;color:{ARDOISE};font-size:14px\">Un clic ouvre une page de confirmation. Dans le doute, choisissez « Non / Je ne sais pas »{suite}</p>{}{}<ol style=\"margin:0 0 14px;padding-left:22px\">{gestes}</ol>",
             mascotte(),
             titre(question),
             para(&f.passe),
@@ -401,7 +403,7 @@ fn composer_dossier(c: &Connection, d: &Dossier, id: i64, base: &str, ent: &str,
         choisis.iter().map(|x| format!("{}  {}", horloge::precise(x["ts"].as_i64().unwrap_or(0)), x["phrase"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")
     );
     let (couleur, etiquette) = if niveau >= 2 { (ROUGE, "Urgent · dossier technique") } else { (ORANGE, "À vérifier · dossier technique") };
-    let pied = format!("Dossier transmis par Nexlog pour {}. Il ne contient que les données nécessaires au traitement de l'alerte.", html(ent));
+    let pied = texte_html(&format!("Dossier transmis par Nexlog pour {ent}. Il ne contient que les données nécessaires au traitement de l'alerte."));
     assembler(c, dest, &format!("[{ent}] {}{}", if niveau >= 2 { "URGENT – " } else { "" }, d.fiche.titre), texte, cadre(couleur, etiquette, &corps, &pied), None)
 }
 
@@ -432,8 +434,13 @@ fn composer_resume(c: &Connection, e: &Etat, dest: &str) -> Result<Message, Stri
     let accroche = if calme && nouvelles == 0 { "Rien à signaler cette semaine" } else if calme { "Tout est réglé" } else { "Il reste quelque chose à regarder" };
     let phrase = match (nouvelles, ouvertes) {
         (0, 0) => "Aucune alerte n'a demandé votre attention.".to_string(),
-        (n, 0) => format!("{n} alerte{} cette semaine, toute{} traitée{}.", s(n), s(n), s(n)),
-        (n, o) => format!("{n} alerte{} cette semaine, dont {o} encore à traiter.", s(n)),
+        (1, 0) => "Une alerte cette semaine, déjà traitée.".to_string(),
+        (n, 0) => format!("{n} alertes cette semaine, toutes traitées."),
+        // Une alerte encore ouverte peut dater d'avant cette semaine.
+        (0, 1) => "Aucune nouvelle alerte cette semaine, mais une plus ancienne attend d'être traitée.".to_string(),
+        (0, o) => format!("Aucune nouvelle alerte cette semaine, mais {o} plus anciennes attendent d'être traitées."),
+        (n, 1) => format!("{n} nouvelle{0} alerte{0} cette semaine. Une alerte reste à traiter.", s(n)),
+        (n, o) => format!("{n} nouvelle{0} alerte{0} cette semaine. {o} alertes restent à traiter.", s(n)),
     };
     let chaine: String = c.query_row("SELECT chaine FROM archives ORDER BY ordre DESC LIMIT 1", [], |l| l.get(0)).unwrap_or_default();
     let preuve = if chaine.is_empty() { String::new() } else { format!("Empreinte des archives à ce jour : {chaine}. Gardez ce message : il prouve que les journaux n'ont pas été modifiés depuis.") };
@@ -441,7 +448,7 @@ fn composer_resume(c: &Connection, e: &Etat, dest: &str) -> Result<Message, Stri
     let corps = format!("{}{}{}{}{}", mascotte(), titre(accroche), para(&phrase), para(&faits), bouton(&base, "Ouvrir Nexlog", VIF));
     let texte = format!("{accroche}\n\n{phrase}\n{faits}\n\nOuvrir Nexlog : {base}\n\n{preuve}\n");
     let (couleur, etiquette) = if calme { (VERT, "Tout va bien · résumé de la semaine") } else { (ORANGE, "À vérifier · résumé de la semaine") };
-    assembler(c, dest, &format!("{ent} : {}", accroche.to_lowercase()), texte, cadre(couleur, etiquette, &corps, &html(&preuve)), Some("veille"))
+    assembler(c, dest, &format!("{ent} : {}", accroche.to_lowercase()), texte, cadre(couleur, etiquette, &corps, &texte_html(&preuve)), Some("veille"))
 }
 
 fn s(n: i64) -> &'static str {

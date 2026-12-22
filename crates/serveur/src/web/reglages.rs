@@ -414,7 +414,7 @@ pub async fn intervention(State(e): State<Arc<Etat>>, u: Utilisateur, Json(d): J
     e.base(move |c| {
         let t = maintenant_ms();
         let m = nettoyer(&d.motif, 200);
-        let motif = if m.is_empty() { format!("Intervention de {}", u.nom) } else { m };
+        let motif = if m.is_empty() { format!("Intervention {}", crate::traduction::de(&u.nom)) } else { m };
         c.execute(
             "INSERT INTO exceptions(agent,motif,auteur,cree,expire,genre) VALUES(?1,?2,?3,?4,?5,'intervention')",
             params![d.machine, motif, u.nom, t, t + d.heures.clamp(1, 12) * 3_600_000],

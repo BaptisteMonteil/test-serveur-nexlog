@@ -1,6 +1,6 @@
 // Les machines surveillées, et l'ajout d'une nouvelle.
 
-import { aCopier, api, bouton, champ, confirmer, dialogue, formulaire, h, icone, ilya, interrupteur, lien, lire, mot, nombre, octets, pluriel, quand, remplir, titrePage, vide } from './outils.js';
+import { aCopier, api, bouton, champ, confirmer, de, dialogue, formulaire, h, icone, ilya, interrupteur, lien, lire, mot, nombre, octets, pluriel, quand, remplir, titrePage, vide } from './outils.js';
 
 const ETATS = { active: 'coche', eteinte: 'eteinte', absente: 'lune', muette: 'alerte', arretee: 'alerte' };
 
@@ -34,7 +34,7 @@ function fiche(m, ctx) {
       fermer();
       await ctx.recharger();
     }, {
-      avant: bouton('Ne plus surveiller', 'lien danger', () => confirmer('Ne plus surveiller cette machine ?', `Nexlog refusera dès maintenant tout message de ${m.surnom || m.nom}. Ses anciens événements sont conservés. Pensez à désinstaller l'agent sur la machine.`, 'Ne plus surveiller', async () => {
+      avant: bouton('Ne plus surveiller', 'lien danger', () => confirmer('Ne plus surveiller cette machine ?', `Nexlog refusera dès maintenant tout message ${de(m.surnom || m.nom)}. Ses anciens événements sont conservés. Pensez à désinstaller l'agent sur la machine.`, 'Ne plus surveiller', async () => {
         await api('DELETE', `/api/machines/${m.id}`);
         fermer();
         await ctx.recharger();
