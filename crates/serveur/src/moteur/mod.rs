@@ -710,7 +710,9 @@ impl Moteur {
             // Seulement ce que notre programme d'installation fait lui-même : régler
             // l'audit, poser son service, créer son compte. Rien d'autre n'est excusé.
             Facteur::InstallationNexlog => {
-                let a_nous = |t: &str| t.to_ascii_lowercase().contains("nexlog");
+                // Noms exacts : « support-nexlog » n'est pas à nous.
+                const NOMS: [&str; 6] = ["nexlog", "nexlog-agent", "nexlog-serveur", "NexlogAgent", "Agent Nexlog", "NT SERVICE\\NexlogAgent"];
+                let a_nous = |t: &str| NOMS.iter().any(|n| n.eq_ignore_ascii_case(t));
                 let notre_fichier = matches!(e.fichier.rsplit('/').next(), Some("nexlog-agent.service" | "nexlog-serveur.service"));
                 (e.action == Action::AuditModifie || a_nous(&e.service) || a_nous(&e.cible) || notre_fichier)
                     && agent.map(|a| (e.ts - a.installe).abs() < 15 * MINUTE).unwrap_or(false)

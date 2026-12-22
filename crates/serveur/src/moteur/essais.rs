@@ -717,3 +717,16 @@ fn un_oui_ne_couvre_que_ce_qui_etait_affiche() {
     let r = enregistrer_reponse(&mut b.m.base, &p, id, true, Some(apres.vus), "Léa", t + 7 * MINUTE);
     assert!(matches!(r, Ok(true)));
 }
+
+#[test]
+fn l_installation_n_excuse_que_nos_propres_comptes() {
+    let mut b = Banc::nouveau();
+    let t = a(9, 10, 0, 0);
+    let etat = EtatAgent { nom: "SRV-FICHIERS".into(), version: "9.9.9".into(), ..Default::default() };
+    b.m.traiter(2, "192.168.1.50", Lot { v: 1, envoye: t, etat: Some(etat), ev: vec![] }, t).unwrap();
+    let compte = |ts, n: &str| linux(ts, "useradd", &format!("new user: name={n}, UID=1010, GID=1010, home=/home/{n}, shell=/bin/bash, from=/dev/pts/0"));
+    b.jouer(2, compte(t + 1000, "nexlog-agent"));
+    assert!(b.a_traiter().is_empty(), "{:?}", b.alertes());
+    b.jouer(2, compte(t + 2000, "support-nexlog"));
+    assert_eq!(b.a_traiter().len(), 1);
+}
