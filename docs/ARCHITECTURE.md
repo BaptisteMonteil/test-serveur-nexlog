@@ -80,15 +80,17 @@ une cause fréquente de failles dans les programmes qui lisent des données host
 la porte d'entrée.
 
 **SQLite plutôt que PostgreSQL.** Un seul programme écrit, sur une seule machine : c'est exactement le cas prévu par SQLite.
-La base suit plus de 30 000 événements par seconde en écriture, là où une PME en produit quelques-uns par minute. En
-échange : rien à installer, à mettre à jour ni à sauvegarder séparément. PostgreSQL redeviendrait utile pour plusieurs serveurs ou plusieurs dizaines de clients sur une même console.
+La base suit 50 000 événements par seconde en écriture, là où une PME en produit quelques-uns par minute. En échange : rien
+à installer, à mettre à jour ni à sauvegarder séparément. PostgreSQL redeviendrait utile pour plusieurs serveurs, ou pour
+plusieurs dizaines de clients sur une même console.
 
 **Un moteur Sigma maison.** Les règles gardent le format ouvert Sigma, lisible par toute la profession. Les convertisseurs
 existants produisent des requêtes pour d'autres SIEM ; Nexlog évalue les règles au passage, sans base à interroger, et y
 ajoute ce que Sigma ne prévoit pas : le contexte, les habitudes et la fiche en français.
 
-**Une interface sans bibliothèque.** HTML, CSS et JavaScript écrits à la main, intégrés au serveur : 120 Ko à charger, polices comprises, aucune
-dépendance à mettre à jour, et une politique de sécurité qui interdit tout script venu d'ailleurs.
+**Une interface sans bibliothèque.** HTML, CSS et JavaScript écrits à la main, intégrés au serveur : 120 Ko à charger,
+polices comprises, aucune dépendance à mettre à jour, et une politique de sécurité qui interdit tout script venu
+d'ailleurs.
 
 ## Limites de cette version
 
