@@ -1,6 +1,8 @@
 name: Publication
-# Une étiquette « v0.2.0 » publie les archives, après toutes les vérifications.
+# Publie la version écrite dans Cargo.toml, après toutes les vérifications.
+# Sur GitHub : Actions > Publication > Run workflow. Ou : git push origin v0.2.0
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
@@ -24,11 +26,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          grep -q "^version = \"$v\"$" Cargo.toml || { echo "L'étiquette et Cargo.toml n'ont pas la même version."; exit 1; }
-          cp installation/installer.sh dist/
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+              echo "::error::L'étiquette dit $GITHUB_REF_NAME, Cargo.toml dit $v."; exit 1
+          fi
+          if gh release view "v$v" >/dev/null 2>&1; then
+              echo "::error::La version $v est déjà publiée : changez le numéro dans Cargo.toml."; exit 1
+          fi
           awk -v v="## $v" '$0 == v {lire = 1; next} /^## / {lire = 0} lire' docs/VERSIONS.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --title "Nexlog $v" --notes-file notes.md dist/installer.sh dist/SHA256SUMS dist/nexlog-linux-x86_64.tar.gz dist/nexlog-linux-aarch64.tar.gz
+          [ -s notes.md ] || { echo "::error::Décrivez la version $v dans docs/VERSIONS.md."; exit 1; }
+          cp installation/installer.sh dist/
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Nexlog $v" --notes-file notes.md dist/installer.sh dist/SHA256SUMS dist/nexlog-linux-x86_64.tar.gz dist/nexlog-linux-aarch64.tar.gz
 
   installation-en-ligne:
     name: Installer la version publiée sur Debian 13

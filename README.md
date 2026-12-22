@@ -68,6 +68,6 @@ outils/empaqueter.sh                       # archives à installer (Linux x86_64
 ```
 
 Publier une version : changer `version` dans `Cargo.toml`, décrire la version dans `docs/VERSIONS.md`,
-puis `git tag v0.2.0 && git push --tags`. GitHub refait toutes les vérifications avant de publier.
+puis, sur GitHub, **Actions > Publication > Run workflow**. Toutes les vérifications repassent avant la publication.
 
 Projet tutoré du BUT Réseaux et Télécommunications, parcours Cybersécurité. Licence MIT.
