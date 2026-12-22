@@ -689,6 +689,10 @@ impl Moteur {
             Facteur::Habituel => connue(),
             Facteur::JamaisVu => r.habitude.is_some() && !apprend && !connue(),
             Facteur::ConnexionLocale => matches!(e.mode, Mode::Clavier | Mode::Deverrouillage),
+            // Pour un fichier, l'agent sait s'il vient du paquet qu'on installe.
+            Facteur::MiseAJour if e.action == Action::FichierModifie => e.donnees.get("maj") == Some("oui"),
+            // Un paquet crée des comptes système, jamais celui d'une personne.
+            Facteur::MiseAJour if e.action == Action::CompteCree => e.motif == "compte système" && depuis_contexte(0, 30 * MINUTE),
             Facteur::MiseAJour => depuis_contexte(0, 30 * MINUTE),
             Facteur::LogicielInstalle => depuis_contexte(1, 15 * MINUTE),
             Facteur::ArretMachine => depuis_contexte(2, 5 * MINUTE),
@@ -993,8 +997,10 @@ impl Moteur {
             let tous_serieux = s.score >= 40 && o.score >= 40;
             let proche = (s.d.dernier - o.dernier).abs() <= 45 * MINUTE;
             // Même machine, étape d'attaque différente, coup sur coup : même histoire.
+            // Même étape : seulement si les faits se suivent de près.
             let essai = essais_seuls(o) || ESSAIS.contains(&(r.tactique as u8));
-            if meme_machine && lien < 3 && tous_serieux && proche && !essai && !o.tactiques.contains_key(&(r.tactique as u8)) {
+            let autre_etape = !o.tactiques.contains_key(&(r.tactique as u8));
+            if meme_machine && lien < 3 && tous_serieux && proche && !essai && (autre_etape || ecart <= 15 * MINUTE) {
                 lien = 3;
             }
             // Pendant une attaque reconnue, les petits indices de la même machine en
@@ -1400,12 +1406,17 @@ fn ajouter_entites(s: &Signal, comptes: &mut Vec<String>, ips: &mut Vec<String>)
     }
 }
 
+/// Une seule ligne, de longueur bornée : ces textes viennent des journaux, et donc
+/// parfois du pirate. Un nom de compte ne doit pas pouvoir écrire tout un message.
 fn court(s: &str, n: usize) -> String {
-    if s.chars().count() <= n {
-        return s.to_string();
+    let mut r = String::with_capacity(s.len().min(n * 2));
+    for (i, c) in s.chars().enumerate() {
+        if i == n {
+            r.push('…');
+            break;
+        }
+        r.push(if c.is_control() { ' ' } else { c });
     }
-    let mut r: String = s.chars().take(n).collect();
-    r.push('…');
     r
 }
 
@@ -1418,21 +1429,21 @@ fn valeurs(e: &Evenement, d: &Declenchement) -> Value {
         }
     };
     mettre("machine", e.machine.to_string());
-    mettre("compte", if est_compte_systeme(&e.compte) { String::new() } else { e.compte.to_string() });
-    mettre("cible", e.cible.to_string());
+    mettre("compte", if est_compte_systeme(&e.compte) { String::new() } else { court(&e.compte, 60) });
+    mettre("cible", court(&e.cible, 60));
     mettre("ip", if d.ips.len() > 1 { String::new() } else { e.ip.to_string() });
     mettre("ips", d.ips.join(", "));
-    mettre("comptes", d.comptes.join(", "));
+    mettre("comptes", court(&d.comptes.join(", "), 300));
     mettre("mode", e.mode.nom().to_string());
-    mettre("processus", e.processus.to_string());
+    mettre("processus", court(&e.processus, 100));
     mettre("commande", court(&e.commande, 400));
-    mettre("parent", e.parent.to_string());
+    mettre("parent", court(&e.parent, 200));
     mettre("fichier", court(&e.fichier, 300));
-    mettre("service", e.service.to_string());
-    mettre("groupe", e.groupe.to_string());
-    mettre("motif", e.motif.to_string());
-    mettre("appareil", e.appareil.to_string());
-    mettre("menace", e.menace.to_string());
+    mettre("service", court(&e.service, 100));
+    mettre("groupe", court(&e.groupe, 100));
+    mettre("motif", court(&e.motif, 200));
+    mettre("appareil", court(&e.appareil, 100));
+    mettre("menace", court(&e.menace, 120));
     m.insert("nombre".into(), json!(d.nombre));
     m.insert("distincts".into(), json!(d.distincts));
     m.insert("nb_ips".into(), json!(d.ips.len()));

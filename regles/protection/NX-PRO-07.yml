@@ -20,7 +20,7 @@ falsepositives:
   - Extinction de la machine
 nexlog:
   score: 52
-  facteurs: {arret_machine: -60, mise_a_jour: -28, hors_horaires: 10, admin_present: -8}
+  facteurs: {arret_machine: -60, mise_a_jour: -12, hors_horaires: 10, admin_present: -8}
   annulation:
     action: [service_demarre, systeme_arrete]
     delai: 3m

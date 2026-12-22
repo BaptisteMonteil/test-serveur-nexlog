@@ -9,6 +9,7 @@ use crate::moteur::facteurs::{Facteur, Tactique};
 use crate::moteur::regles::{self, Champ, Paquet};
 use crate::moteur::{normaliser, relire_brut};
 use crate::traduction;
+use axum::http::StatusCode;
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use nexlog_commun::maintenant_ms;
@@ -134,16 +135,31 @@ pub struct Dossier {
     pub technique: regles::Technique,
     pub signaux: Vec<Value>,
     pub evenements: Vec<Value>,
+    /// Les autres faits sérieux de l'alerte, en une phrase chacun. Répondre « Oui »
+    /// vaut aussi pour eux : ils accompagnent toujours la question.
+    pub aussi: Vec<String>,
+    /// Dernier fait sérieux affiché. Une réponse ne vaut pas pour la suite.
+    pub vus: i64,
     /// Le prestataire peut être prévenu par e-mail.
     pub joignable: bool,
 }
 
-/// Rassemble tout ce qu'on sait d'une alerte : sert à la page et aux courriels.
+/// À partir de ce score, un signal fait partie de ce que la question demande.
+const SERIEUX: i64 = 30;
+const AUSSI_MAX: usize = 6;
+
+/// « Le compte « x » a été créé… » : la première phrase dit le fait, la suite l'explique.
+fn premiere_phrase(t: &str) -> String {
+    let fin = t.match_indices(". ").find(|(i, _)| t[i + 2..].chars().next().is_some_and(|c| c.is_uppercase())).map_or(t.len(), |(i, _)| i + 1);
+    t[..fin].to_string()
+}
+
 /// Le prestataire reçoit-il vraiment les dossiers : adresse et envoi réglés ?
 pub fn prestataire_joignable(c: &Connection) -> bool {
     ["courriel_prestataire", "smtp_serveur"].iter().all(|r| lire_reglage(c, r).is_some_and(|v| !v.is_empty()))
 }
 
+/// Rassemble tout ce qu'on sait d'une alerte : sert à la page et aux courriels.
 pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
     let machines = noms_machines(c)?;
     let (alerte, regle, signal) = c.query_row(
@@ -173,6 +189,8 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
 
     let mut valeurs = Value::Null;
     let mut signaux = vec![];
+    let (mut aussi, mut vus): (Vec<(i64, String)>, i64) = (vec![], 0);
+    let mut principale = String::new();
     let mut r = c.prepare(
         "SELECT id,regle,premier,dernier,nombre,score,facteurs,valeurs,agent,compte,ip FROM signaux WHERE alerte=?1 ORDER BY premier LIMIT 100",
     )?;
@@ -201,6 +219,15 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
             "premier": x.get::<_, i64>(2)?, "dernier": x.get::<_, i64>(3)?, "nombre": nombre, "score": score, "base": (score - ajoutes).max(0),
             "facteurs": facteurs, "machine": machines.get(&x.get::<_, i64>(8)?), "compte": x.get::<_, String>(9)?, "ip": x.get::<_, String>(10)?,
         }));
+        if score >= SERIEUX {
+            vus = vus.max(sid);
+            let phrase = regle.map(|r| premiere_phrase(&traduction::remplir(&r.fiche.passe, &v))).unwrap_or_default();
+            if sid == signal {
+                principale = phrase;
+            } else if !phrase.is_empty() && !aussi.iter().any(|x| x.1 == phrase) {
+                aussi.push((score, phrase));
+            }
+        }
         if sid == signal || valeurs.is_null() {
             valeurs = v;
         }
@@ -242,7 +269,14 @@ pub fn dossier(c: &Connection, p: &Paquet, id: i64) -> Result<Dossier, Echec> {
             *g = "Appelez votre prestataire informatique et montrez-lui cette alerte.".into();
         }
     }
-    Ok(Dossier { alerte, fiche, technique, signaux, evenements, joignable })
+    aussi.retain(|x| x.1 != principale);
+    aussi.sort_by_key(|x| -x.0);
+    let reste = aussi.len().saturating_sub(AUSSI_MAX);
+    let mut aussi: Vec<String> = aussi.into_iter().take(AUSSI_MAX).map(|x| x.1).collect();
+    if reste > 0 {
+        aussi.push(format!("Et {reste} autre{} : tout est dans la chronologie de l'alerte.", if reste > 1 { "s faits" } else { " fait" }));
+    }
+    Ok(Dossier { alerte, fiche, technique, signaux, evenements, aussi, vus, joignable })
 }
 
 pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<i64>) -> Rep {
@@ -261,7 +295,7 @@ pub async fn detail(State(e): State<Arc<Etat>>, _u: Utilisateur, Path(id): Path<
             .collect::<Result<_, _>>()?;
         let regle = p.trouver(d.alerte["regle"].as_str().unwrap_or(""));
         Ok(Json(json!({
-            "alerte": d.alerte, "fiche": d.fiche, "technique": d.technique, "signaux": d.signaux, "evenements": d.evenements, "suivi": suivi,
+            "alerte": d.alerte, "aussi": d.aussi, "vus": d.vus, "fiche": d.fiche, "technique": d.technique, "signaux": d.signaux, "evenements": d.evenements, "suivi": suivi,
             "courriels": courriels, "iso": regle.map(|r| r.iso.clone()).unwrap_or_default(),
             "faux_positifs": regle.map(|r| r.faux_positifs.clone()).unwrap_or_default(),
             "contact": { "nom": lire_reglage(c, "prestataire_nom").unwrap_or_default(), "telephone": lire_reglage(c, "prestataire_telephone").unwrap_or_default(), "joignable": d.joignable },
@@ -280,7 +314,9 @@ fn suivre(c: &Connection, id: i64, t: i64, auteur: &str, genre: &str, texte: &st
 
 /// « Oui, c'est nous » ou « Non, je ne sais pas ». Partagé entre la console et
 /// les liens reçus par courriel. Renvoie vrai s'il faut retenir l'habitude.
-pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, auteur: &str, t: i64) -> Result<bool, Echec> {
+///
+/// `vus` : dernier fait que la personne avait sous les yeux.
+pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, vus: Option<i64>, auteur: &str, t: i64) -> Result<bool, Echec> {
     let tr = c.transaction()?;
     let (niveau, statut): (i64, String) = tr.query_row("SELECT niveau,statut FROM alertes WHERE id=?1", [id], |l| Ok((l.get(0)?, l.get(1)?)))?;
     if matches!(statut.as_str(), "resolue" | "faux_positif") {
@@ -292,12 +328,19 @@ pub fn enregistrer_reponse(c: &mut Connection, p: &Paquet, id: i64, oui: bool, a
         if niveau >= 2 {
             return Err(Echec::refus("Cette alerte est urgente : seul votre prestataire peut la classer."));
         }
+        // « Oui » ne vaut que pour ce qui était affiché.
+        if let Some(v) = vus {
+            let n: i64 = tr.query_row("SELECT COUNT(*) FROM signaux WHERE alerte=?1 AND id>?2 AND score>=?3", [id, v, SERIEUX], |l| l.get(0))?;
+            if n > 0 {
+                return Err(Echec(StatusCode::CONFLICT, "Nexlog a relevé autre chose depuis l'ouverture de cette page. Relisez l'alerte, puis répondez.".into()));
+            }
+        }
         tr.execute("UPDATE alertes SET reponse='oui', statut='resolue', close=?2, maj=?2, cloture_par=?3 WHERE id=?1", params![id, t, auteur])?;
         suivre(&tr, id, t, auteur, "reponse", "Oui, c'est nous. Alerte classée.")?;
         // Ne pas reposer la même question. La portée dépend de la question : « ce
         // serveur est-il visible d'Internet ? » ne concerne pas une adresse précise.
-        let mut r = tr.prepare("SELECT DISTINCT regle,agent,compte,ip FROM signaux WHERE alerte=?1 AND score>=30")?;
-        let l: Vec<(String, i64, String, String)> = r.query_map([id], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
+        let mut r = tr.prepare("SELECT DISTINCT regle,agent,compte,ip FROM signaux WHERE alerte=?1 AND score>=?2")?;
+        let l: Vec<(String, i64, String, String)> = r.query_map([id, SERIEUX], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
         drop(r);
         let mut faites: Vec<(String, Option<i64>, Option<String>, Option<String>)> = vec![];
         for (regle, agent, compte, ip) in l.into_iter().filter(|x| x.0 != crate::moteur::REGLE_ESSAI) {
@@ -342,12 +385,13 @@ pub async fn retenir_habitude(e: &Arc<Etat>, id: i64) {
 #[derive(Deserialize)]
 pub struct Reponse {
     reponse: String,
+    vus: Option<i64>,
 }
 
 pub async fn repondre(State(e): State<Arc<Etat>>, u: Utilisateur, Path(id): Path<i64>, Json(d): Json<Reponse>) -> Rep {
     let oui = d.reponse == "oui";
     let (nom, p) = (u.nom.clone(), paquet(&e));
-    let retenir = e.base(move |c| enregistrer_reponse(c, &p, id, oui, &nom, maintenant_ms())).await?;
+    let retenir = e.base(move |c| enregistrer_reponse(c, &p, id, oui, d.vus, &nom, maintenant_ms())).await?;
     if retenir {
         retenir_habitude(&e, id).await;
     }

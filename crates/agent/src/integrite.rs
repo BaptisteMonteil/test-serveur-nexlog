@@ -57,7 +57,9 @@ pub fn developper(motif: &str) -> Vec<PathBuf> {
     for f in l.flatten().take(500) {
         let nom = f.file_name();
         let nom = nom.to_string_lossy();
-        if !nom.ends_with(suffixe) || nom.starts_with('.') || nom.ends_with('~') || nom.ends_with(".dpkg-new") || nom.ends_with(".dpkg-tmp") {
+        // Copies laissées par les gestionnaires de paquets : personne ne les lit.
+        const COPIES: [&str; 10] = ["~", ".dpkg-new", ".dpkg-tmp", ".dpkg-old", ".dpkg-dist", ".ucf-dist", ".ucf-old", ".rpmnew", ".rpmsave", ".pacnew"];
+        if !nom.ends_with(suffixe) || nom.starts_with('.') || COPIES.iter().any(|c| nom.ends_with(c)) {
             continue;
         }
         match suite {
@@ -95,16 +97,37 @@ fn hache_court(o: &[u8]) -> String {
     hexa(&sha256(o)[..12])
 }
 
-/// Une mise à jour de paquets est-elle en cours ou vient-elle de finir ?
 #[cfg(unix)]
-fn mise_a_jour_recente() -> bool {
-    ["/var/lib/dpkg/status", "/var/lib/dpkg/lock-frontend", "/var/lib/rpm/rpmdb.sqlite", "/var/lib/rpm/Packages", "/var/lib/pacman/local"]
-        .iter()
-        .filter_map(|p| std::fs::metadata(p).ok()?.modified().ok()?.elapsed().ok())
-        .any(|e| e < Duration::from_secs(600))
+fn recent(p: impl AsRef<Path>) -> bool {
+    std::fs::metadata(p).ok().and_then(|m| m.modified().ok()?.elapsed().ok()).is_some_and(|e| e < Duration::from_secs(600))
+}
+
+/// Ce changement vient-il d'une mise à jour de paquets ? Il ne suffit pas qu'une
+/// installation ait eu lieu : un pirate en lancerait une pour passer inaperçu. Le
+/// fichier doit appartenir à un paquet qui vient d'être posé.
+#[cfg(unix)]
+fn vient_d_un_paquet(fichier: &str) -> bool {
+    const DPKG: &str = "/var/lib/dpkg/info";
+    const PACMAN: &str = "/var/lib/pacman/local";
+    // Écrits par les scripts des paquets, donc absents de leurs listes.
+    const ENGENDRES: [&str; 5] = ["/etc/pam.d/common-", "/etc/ssh/sshd_config", "/etc/profile", "/etc/environment", "/etc/bash.bashrc"];
+    if ["/var/lib/rpm/rpmdb.sqlite", "/var/lib/rpm/Packages", "/usr/lib/sysimage/rpm/rpmdb.sqlite"].iter().any(recent) {
+        return true;
+    }
+    if !recent("/var/lib/dpkg/status") && !recent(DPKG) && !recent(PACMAN) {
+        return false;
+    }
+    // « systemctl enable » d'un service livré par un paquet : un simple lien.
+    let lien_systeme = std::fs::read_link(fichier).is_ok_and(|l| l.starts_with("/usr/lib/systemd") || l.starts_with("/lib/systemd"));
+    if lien_systeme || ENGENDRES.iter().any(|e| if e.ends_with('-') { fichier.starts_with(e) } else { fichier == *e }) {
+        return true;
+    }
+    let liste = |p: PathBuf| recent(&p) && std::fs::read_to_string(&p).is_ok_and(|t| t.lines().any(|l| l == fichier || l == &fichier[1..]));
+    let dossier = |d: &str| std::fs::read_dir(d).into_iter().flatten().flatten().map(|f| f.path());
+    dossier(DPKG).any(|p| p.extension().is_some_and(|e| e == "list") && liste(p)) || dossier(PACMAN).any(|p| liste(p.join("files")))
 }
 #[cfg(not(unix))]
-fn mise_a_jour_recente() -> bool {
+fn vient_d_un_paquet(_: &str) -> bool {
     false
 }
 
@@ -274,7 +297,8 @@ fn developper_prefixe(motif: &str, chemin: &str) -> bool {
 
 fn evenement(genre: &'static str, fichier: &str) -> EvenementBrut<'static> {
     let mut e = EvenementBrut::nouveau(Source::Integrite, maintenant_ms()).origine("integrite").champ("type", genre).champ("fichier", fichier.to_string());
-    if mise_a_jour_recente() {
+    // Aucun paquet n'ajoute une clé d'accès ni un second compte root.
+    if genre == "fichier" && vient_d_un_paquet(fichier) {
         e.donnees.mettre("maj", "oui");
     }
     e

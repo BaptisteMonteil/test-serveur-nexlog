@@ -5,8 +5,9 @@ use crate::base::journaliser;
 use crate::etat::{AgentConnu, EchecLot, Etat, Message};
 use crate::reseau::Pair;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Json, Router};
@@ -21,9 +22,11 @@ const RENOUVELER_AVANT: i64 = 120 * JOUR;
 
 pub fn routes(etat: Arc<Etat>) -> Router {
     Router::new()
-        .route("/agent/v1/enrolement", post(enroler).layer(DefaultBodyLimit::max(64 * 1024)))
         .route("/agent/v1/lot", post(lot).layer(DefaultBodyLimit::max(LOT_COMPRESSE_MAX)))
         .route("/agent/v1/renouvellement", post(renouveler).layer(DefaultBodyLimit::max(16 * 1024)))
+        // Le certificat est vérifié avant de lire un seul octet du corps.
+        .layer(middleware::from_fn_with_state(etat.clone(), connue))
+        .route("/agent/v1/enrolement", post(enroler).layer(DefaultBodyLimit::max(64 * 1024)))
         .with_state(etat)
 }
 
@@ -60,6 +63,13 @@ async fn adopter(etat: &Arc<Etat>, a: AgentConnu, empreinte: String) {
             Ok(())
         })
         .await;
+}
+
+async fn connue(State(etat): State<Arc<Etat>>, Extension(p): Extension<Pair>, r: Request, suite: Next) -> Response {
+    if identifier(&etat, &p).is_none() {
+        return erreur(StatusCode::FORBIDDEN, "cette machine n'est pas (ou plus) enregistrée");
+    }
+    suite.run(r).await
 }
 
 async fn lot(State(etat): State<Arc<Etat>>, Extension(p): Extension<Pair>, corps: Bytes) -> Response {

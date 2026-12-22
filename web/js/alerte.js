@@ -8,13 +8,20 @@ const ouverte = (a) => ['nouvelle', 'en_cours'].includes(a.statut);
 
 // ───────────── Pour tout le monde ─────────────
 
+/** Tout ce que la réponse recouvre, et pas seulement le fait principal. */
+export const aussi = (d) => d.aussi.length > 0 && h('div', { class: 'aussi' },
+  h('p', null, 'Au même moment, Nexlog a aussi relevé :'), h('ul', null, d.aussi.map((t) => h('li', null, t))), h('p', null, 'Répondez « Oui » seulement si tout cela vient de vous.'));
+
+/** `vus` : le serveur refuse un « Oui » qui couvrirait un fait arrivé depuis l'affichage. */
+export const repondreA = (d, reponse) => api('POST', `/api/alertes/${d.alerte.id}/reponse`, { reponse, vus: d.vus });
+
 function question(d, ctx) {
   const a = d.alerte;
   if (a.niveau !== 1 || !ouverte(a) || !d.fiche.question) return null;
   if (a.reponse === 'non') return h('section', { class: 'carte question-carte' }, h('p', { class: 'grand' }, icone('coche', 22), ' Vous avez répondu « Non, je ne sais pas ».'), h('p', { class: 'discret' }, d.contact.joignable ? `${d.contact.nom || 'Votre prestataire'} reçoit le dossier complet.` : 'Nexlog n\'a pas l\'adresse de votre prestataire : appelez\u2011le et montrez\u2011lui cette page.'));
-  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.recharger(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : d.contact.joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
+  const repondre = (r) => (e) => agir(e, async () => { await repondreA(d, r); await ctx.recharger(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : d.contact.joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
   return h('section', { class: 'carte question-carte' }, nox('question', 150),
-    h('div', null, h('h2', null, d.fiche.question),
+    h('div', null, h('h2', null, d.fiche.question), aussi(d),
       h('div', { class: 'actions gauche' }, bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non'))),
       h('p', { class: 'discret' }, '« Oui » classe l\'alerte, et Nexlog ne vous reposera pas la même question.')));
 }

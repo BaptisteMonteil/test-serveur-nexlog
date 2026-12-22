@@ -2,6 +2,7 @@
 //! et commandes à copier. Tout vient du serveur Nexlog, rien d'Internet.
 
 use crate::etat::{Echec, Etat};
+use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -9,7 +10,7 @@ use base64::Engine;
 use nexlog_commun::{hexa, sha256};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::CertificateDer;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
 
 pub const PAQUETS: [&str; 3] = ["nexlog-agent-linux-x86_64", "nexlog-agent-linux-aarch64", "nexlog-agent-windows-x86_64.exe"];
 
@@ -95,12 +96,26 @@ pub async fn unite() -> Response {
     }
 }
 
+/// Lit un programme. Les téléchargements simultanés partagent le même exemplaire :
+/// installer cinquante machines d'un coup ne coûte pas cinquante fois la mémoire.
+fn charger(nom: &'static str, chemin: &std::path::Path) -> std::io::Result<Arc<[u8]>> {
+    static EN_COURS: Mutex<Vec<(&str, Weak<[u8]>)>> = Mutex::new(vec![]);
+    let mut v = EN_COURS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(o) = v.iter().find(|x| x.0 == nom).and_then(|x| x.1.upgrade()) {
+        return Ok(o);
+    }
+    let o: Arc<[u8]> = std::fs::read(chemin)?.into();
+    v.retain(|x| x.0 != nom);
+    v.push((nom, Arc::downgrade(&o)));
+    Ok(o)
+}
+
 pub async fn paquet(State(e): State<Arc<Etat>>, Path(nom): Path<String>) -> Response {
     // Liste fermée : aucun autre fichier du serveur n'est accessible par ici.
     let Some(p) = PAQUETS.iter().find(|p| **p == nom) else { return Echec::absent().into_response() };
     let chemin = e.config.paquets.join(p);
-    match tokio::task::spawn_blocking(move || std::fs::read(chemin)).await {
-        Ok(Ok(o)) => ([(header::CONTENT_TYPE, "application/octet-stream")], o).into_response(),
+    match tokio::task::spawn_blocking(move || charger(p, &chemin)).await {
+        Ok(Ok(o)) => ([(header::CONTENT_TYPE, "application/octet-stream")], Bytes::from_owner(o)).into_response(),
         _ => (StatusCode::NOT_FOUND, "Ce programme n'est pas présent sur le serveur Nexlog.").into_response(),
     }
 }

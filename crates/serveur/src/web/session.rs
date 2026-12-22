@@ -21,7 +21,9 @@ use std::sync::{Arc, OnceLock};
 const MINUTE: i64 = 60_000;
 const INACTIVITE: i64 = 12 * 60 * MINUTE;
 const DUREE_MAX: i64 = 7 * 24 * 60 * MINUTE;
-const COOKIE: &str = "nexlog_session";
+/// Le préfixe `__Host-` interdit au navigateur d'accepter ce cookie d'ailleurs que
+/// de cette adresse, et en clair.
+const COOKIE: &str = "__Host-nexlog";
 
 // ───────────────────────────── Mots de passe ─────────────────────────────
 
@@ -374,6 +376,11 @@ pub struct Confirmation {
 }
 
 pub async fn retirer_totp(State(e): State<Arc<Etat>>, u: Utilisateur, Json(d): Json<Confirmation>) -> Rep {
+    let cle = format!("mdp {}", u.id);
+    if e.trop_d_essais(&cle, 8, 10 * MINUTE) {
+        return Err(Echec(StatusCode::TOO_MANY_REQUESTS, "Trop d'essais. Patientez 10 minutes.".into()));
+    }
+    e.noter_essai(&cle);
     e.base(move |c| {
         let h: String = c.query_row("SELECT mdp FROM utilisateurs WHERE id=?1", [u.id], |l| l.get(0))?;
         if !verifier(&d.mot_de_passe, &h) {

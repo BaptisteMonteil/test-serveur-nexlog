@@ -67,12 +67,13 @@ fn relever(c: &Connection, p: &Paquet, e: &Etat) -> rusqlite::Result<()> {
         let compose = match (genre.as_str(), alerte) {
             ("resume", _) => composer_resume(c, e, &dest),
             (_, Some(a)) => match dossier(c, p, a) {
-                Ok(d) => {
+                Ok(mut d) => {
                     let close = matches!(d.alerte["statut"].as_str(), Some("resolue") | Some("faux_positif"));
                     if close && genre != "dossier" {
                         c.execute("DELETE FROM courriels WHERE id=?1", [id])?;
                         continue;
                     }
+                    desamorcer(&mut d);
                     composer_alerte(c, e, &d, a, &genre, &dest)
                 }
                 Err(_) => {
@@ -232,6 +233,32 @@ fn mascotte() -> String {
 
 // ───────────────────────────── Contenus ─────────────────────────────
 
+/// Une messagerie rend cliquable toute adresse, même celle du pirate citée dans une
+/// commande. « http[:]//… » se lit encore, mais ne s'ouvre plus d'un clic.
+fn desamorcer(d: &mut Dossier) {
+    let f = |s: &mut String| {
+        if s.contains("://") {
+            *s = s.replace("://", "[:]//");
+        }
+    };
+    let (fiche, t) = (&mut d.fiche, &mut d.technique);
+    [&mut fiche.titre, &mut fiche.question, &mut fiche.passe, &mut fiche.pourquoi, &mut fiche.expert, &mut t.resume].into_iter().for_each(f);
+    fiche.gestes.iter_mut().chain(&mut t.verifications).chain(&mut d.aussi).for_each(f);
+    for x in &mut d.evenements {
+        for cle in ["phrase", "brut"] {
+            match &mut x[cle] {
+                serde_json::Value::String(s) => f(s),
+                serde_json::Value::Object(o) => o.values_mut().for_each(|v| {
+                    if let serde_json::Value::String(s) = v {
+                        f(s)
+                    }
+                }),
+                _ => {}
+            }
+        }
+    }
+}
+
 fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, dest: &str) -> Result<Message, String> {
     let niveau = d.alerte["niveau"].as_i64().unwrap_or(1);
     let base = adresse_console(c, e);
@@ -272,8 +299,19 @@ fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, 
         assembler(c, dest, &format!("Urgent : {}", f.titre), texte, cadre(ROUGE, bandeau, &corps, &pied), Some("alerte"))
     } else {
         let question = if f.question.is_empty() { "Ce comportement est-il normal ?" } else { &f.question };
+        // Répondre « Oui » vaut pour tout ce que l'alerte réunit : tout est donc dit.
+        let (aussi, aussi_texte) = if d.aussi.is_empty() {
+            Default::default()
+        } else {
+            let l: String = d.aussi.iter().map(|t| format!(r#"<li style="margin:0 0 6px">{}</li>"#, texte_html(t))).collect();
+            let (debut, fin) = ("Au même moment, Nexlog a aussi relevé :", "Répondez « Oui » seulement si tout cela vient de vous.");
+            (
+                format!("{}<ul style=\"margin:0 0 12px;padding-left:22px\">{l}</ul>{}", para(debut), para(fin)),
+                format!("\n\n{debut}\n- {}\n{fin}", d.aussi.join("\n- ")),
+            )
+        };
         let corps = format!(
-            "{}{}{}<p style=\"margin:4px 0 6px\">{}{}</p><p style=\"margin:0 0 18px;color:{ARDOISE};font-size:14px\">Un clic ouvre une page de confirmation. Dans le doute, choisissez « Non / Je ne sais pas » : votre prestataire vérifiera.</p>{}{}<ol style=\"margin:0 0 14px;padding-left:22px\">{gestes}</ol>",
+            "{}{}{}{aussi}<p style=\"margin:4px 0 6px\">{}{}</p><p style=\"margin:0 0 18px;color:{ARDOISE};font-size:14px\">Un clic ouvre une page de confirmation. Dans le doute, choisissez « Non / Je ne sais pas » : votre prestataire vérifiera.</p>{}{}<ol style=\"margin:0 0 14px;padding-left:22px\">{gestes}</ol>",
             mascotte(),
             titre(question),
             para(&f.passe),
@@ -282,7 +320,7 @@ fn composer_alerte(c: &Connection, e: &Etat, d: &Dossier, id: i64, genre: &str, 
             format!("{}{}", sous_titre("Pourquoi cette question ?"), para(&f.pourquoi)),
             sous_titre("Que faire maintenant ?"),
         );
-        let texte = format!("{question}\n\n{}\n\nRépondre : {lien}\n\nPourquoi cette question ?\n{}\n\nQue faire maintenant ?\n{}\n\n{contact}\n", f.passe, f.pourquoi, numerotes(&f.gestes));
+        let texte = format!("{question}\n\n{}{aussi_texte}\n\nRépondre : {lien}\n\nPourquoi cette question ?\n{}\n\nQue faire maintenant ?\n{}\n\n{contact}\n", f.passe, f.pourquoi, numerotes(&f.gestes));
         assembler(c, dest, &f.titre, texte, cadre(ORANGE, "À vérifier · une question pour vous", &corps, &pied), Some("question"))
     }
 }

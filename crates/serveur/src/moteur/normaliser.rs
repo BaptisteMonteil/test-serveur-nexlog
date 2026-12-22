@@ -257,10 +257,10 @@ fn comptes_linux<'a>(e: &mut Evenement<'a>, m: &Texte<'a>, t: &str) {
             e.action = Action::CompteRootCree;
         }
         // Les logiciels créent des comptes techniques sans accès : c'est normal.
-        let technique = uid.parse::<u32>().map(|u| u > 0 && u < 1000).unwrap_or(false)
-            && (shell.contains("nologin") || shell.ends_with("/false"));
-        if technique {
-            e.motif = Cow::Borrowed("compte technique");
+        let systeme = uid.parse::<u32>().map(|u| u > 0 && u < 1000).unwrap_or(false);
+        if systeme {
+            let sans_acces = shell.contains("nologin") || shell.ends_with("/false");
+            e.motif = Cow::Borrowed(if sans_acces { "compte technique" } else { "compte système" });
         }
     } else if t.starts_with("delete user ") {
         e.action = Action::CompteSupprime;

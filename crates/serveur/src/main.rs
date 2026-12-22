@@ -273,8 +273,11 @@ fn demarrer(config: Config, demonstration: Option<Option<String>>) -> Result<(),
                 Err(e) => eprintln!("<5>redirection http désactivée : {e}"),
             }
         }
-        tokio::spawn(reseau::servir(a, tls_agents, agents_api::routes(etat.clone()), 1024, Duration::from_secs(180)));
-        tokio::spawn(reseau::servir(w, tls_web, web::routes(etat.clone()), 256, Duration::from_secs(90)));
+        // Une agence entière peut sortir par une seule adresse.
+        let pour_agents = reseau::Limites { connexions: 1024, par_adresse: 512, inactivite: Duration::from_secs(180), requete: Duration::from_secs(90) };
+        let pour_web = reseau::Limites { connexions: 256, par_adresse: 64, inactivite: Duration::from_secs(90), requete: Duration::from_secs(30) };
+        tokio::spawn(reseau::servir(a, tls_agents, agents_api::routes(etat.clone()), pour_agents));
+        tokio::spawn(reseau::servir(w, tls_web, web::routes(etat.clone()), pour_web));
         println!(
             "Nexlog {} : interface sur {}, agents sur le port {}, {nb_regles} règles",
             env!("CARGO_PKG_VERSION"),

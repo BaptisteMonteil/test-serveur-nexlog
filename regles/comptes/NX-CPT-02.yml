@@ -17,7 +17,7 @@ falsepositives:
   - Installation de Docker (groupe « docker »)
 nexlog:
   score: 58
-  facteurs: {admin_habituel: -14, hors_horaires: 14, mise_a_jour: -20, machine_importante: 6}
+  facteurs: {admin_habituel: -14, hors_horaires: 14, mise_a_jour: -8, machine_importante: 6}
   regrouper: [machine, cible]
   silence: 1h
   iso27001: ["5.18", "8.2", "8.16"]

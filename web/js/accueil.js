@@ -1,5 +1,6 @@
 // Accueil : est-ce que tout va bien, et que dois-je faire ?
 
+import { aussi, repondreA } from './alerte.js';
 import { agir, api, bouton, champ, dialogue, etiquette, formulaire, h, icone, ilya, jusquAu, lien, lire, liste, mot, nombre, nox, octets, pluriel, quand, remplir, svg, titrePage } from './outils.js';
 
 // ───────────── Bandeau de situation ─────────────
@@ -27,20 +28,24 @@ function bandeau(s, ctx) {
 const questions = new Map();
 
 function carteAlerte(a, ctx) {
-  const cle = `${a.id} ${a.dernier}`;
-  const zone = h('p', { class: 'question' }, questions.get(cle));
-  if (a.niveau === 1 && !a.reponse && !questions.has(cle)) {
-    lire(`/api/alertes/${a.id}`).then((d) => { questions.set(cle, d.fiche.question); remplir(zone, d.fiche.question); }).catch(() => {});
-  }
-  const repondre = (r) => (e) => agir(e, async () => { await api('POST', `/api/alertes/${a.id}/reponse`, { reponse: r }); await ctx.rafraichir(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : ctx.synthese.prestataire_joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
+  const cle = `${a.id} ${a.dernier} ${a.signaux}`;
+  const poser = a.niveau === 1 && !a.reponse;
+  const zone = h('div', { class: 'question-bloc' });
+  const boutons = h('div', { class: 'actions gauche' });
+  const lienDetail = lien(`/alertes/${a.id}`, { class: a.niveau === 2 ? 'bouton nuit' : 'bouton lien' }, a.niveau === 2 ? 'Voir que faire' : 'En savoir plus');
+  // Les boutons n'apparaissent qu'avec la question : on répond à ce qu'on a lu.
+  const montrer = (d) => {
+    remplir(zone, h('p', { class: 'question' }, d.fiche.question), aussi(d));
+    const repondre = (r) => (e) => agir(e, async () => { await repondreA(d, r); await ctx.rafraichir(); }, r === 'oui' ? 'Merci. Nexlog s\'en souviendra.' : d.contact.joignable ? 'Merci. Votre prestataire prend le relais.' : 'Merci. Parlez\u2011en à votre prestataire.');
+    remplir(boutons, bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non')), lienDetail);
+  };
+  remplir(boutons, a.reponse === 'non' && h('span', { class: 'discret' }, `Vous avez répondu « Non, je ne sais pas ». ${ctx.synthese.prestataire_joignable ? 'Votre prestataire est prévenu.' : 'Appelez votre prestataire : Nexlog n\'a pas son adresse.'}`), lienDetail);
+  if (poser && questions.has(cle)) montrer(questions.get(cle));
+  else if (poser) lire(`/api/alertes/${a.id}`).then((d) => { questions.set(cle, d); montrer(d); }).catch(() => {});
   return h('article', { class: `carte alerte ${a.niveau === 2 ? 'rouge' : 'orange'}` },
     h('div', { class: 'alerte-tete' }, etiquette(a.niveau), h('span', { class: 'discret' }, `${liste(a.machines)}, ${ilya(a.dernier)}`)),
     h('h3', null, lien(`/alertes/${a.id}`, null, a.titre)),
-    a.niveau === 1 && !a.reponse && zone,
-    h('div', { class: 'actions gauche' },
-      a.niveau === 1 && !a.reponse && [bouton('Oui, c\'est nous', 'nuit', repondre('oui')), bouton('Non, je ne sais pas', 'vif', repondre('non'))],
-      a.reponse === 'non' && h('span', { class: 'discret' }, `Vous avez répondu « Non, je ne sais pas ». ${ctx.synthese.prestataire_joignable ? 'Votre prestataire est prévenu.' : 'Appelez votre prestataire : Nexlog n\'a pas son adresse.'}`),
-      lien(`/alertes/${a.id}`, { class: a.niveau === 2 ? 'bouton nuit' : 'bouton lien' }, a.niveau === 2 ? 'Voir que faire' : 'En savoir plus')));
+    poser && zone, boutons);
 }
 
 // ───────────── Le champ de points ─────────────

@@ -3,6 +3,10 @@
 //! différemment par un pare-feu.
 
 use crate::etat::Etat;
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::middleware::Next;
+use axum::response::IntoResponse;
 use axum::Router;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
@@ -10,8 +14,9 @@ use nexlog_commun::{hexa, sha256};
 use rustls::server::{ClientHello, ResolvesServerCert, WebPkiClientVerifier};
 use rustls::sign::CertifiedKey;
 use rustls::{RootCertStore, ServerConfig};
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -100,11 +105,54 @@ pub async fn ecouter(adresse: &str) -> Result<TcpListener, String> {
     })
 }
 
-/// Sert un routeur sur un port, avec des limites qui empêchent un client de
-/// monopoliser le serveur.
-pub async fn servir(ecoute: TcpListener, tls: Arc<ServerConfig>, routes: Router, connexions_max: usize, inactivite: Duration) {
+/// Bornes d'un port : aucun client ne doit pouvoir monopoliser le serveur.
+#[derive(Clone, Copy)]
+pub struct Limites {
+    pub connexions: usize,
+    /// Connexions simultanées d'une même adresse.
+    pub par_adresse: usize,
+    pub inactivite: Duration,
+    /// Temps pour recevoir une requête entière et y répondre.
+    pub requete: Duration,
+}
+
+/// Compte les connexions ouvertes par adresse, et rend la place en se fermant.
+struct Place(Arc<Mutex<HashMap<IpAddr, usize>>>, IpAddr);
+
+impl Place {
+    fn prendre(comptes: &Arc<Mutex<HashMap<IpAddr, usize>>>, ip: IpAddr, max: usize) -> Option<Place> {
+        let mut m = comptes.lock().unwrap_or_else(|e| e.into_inner());
+        let n = m.entry(ip).or_default();
+        (*n < max).then(|| {
+            *n += 1;
+            Place(comptes.clone(), ip)
+        })
+    }
+}
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = m.get_mut(&self.1) {
+            *n -= 1;
+            if *n == 0 {
+                m.remove(&self.1);
+            }
+        }
+    }
+}
+
+/// Sert un routeur sur un port, dans ces limites.
+pub async fn servir(ecoute: TcpListener, tls: Arc<ServerConfig>, routes: Router, l: Limites) {
     let accepteur = TlsAcceptor::from(tls);
-    let places = Arc::new(Semaphore::new(connexions_max));
+    let places = Arc::new(Semaphore::new(l.connexions));
+    let comptes = Arc::new(Mutex::new(HashMap::new()));
+    // Un corps envoyé octet par octet ne doit pas retenir une connexion.
+    let routes = routes.layer(axum::middleware::from_fn(move |r: Request, suite: Next| async move {
+        match tokio::time::timeout(l.requete, suite.run(r)).await {
+            Ok(r) => r,
+            Err(_) => StatusCode::REQUEST_TIMEOUT.into_response(),
+        }
+    }));
     loop {
         let Ok(place) = places.clone().acquire_owned().await else { return };
         let (flux, adresse) = match ecoute.accept().await {
@@ -115,10 +163,11 @@ pub async fn servir(ecoute: TcpListener, tls: Arc<ServerConfig>, routes: Router,
                 continue;
             }
         };
+        let Some(part) = Place::prendre(&comptes, adresse.ip(), l.par_adresse) else { continue };
         let (accepteur, routes) = (accepteur.clone(), routes.clone());
         tokio::spawn(async move {
-            let _place = place;
-            let _ = une_connexion(flux, adresse, accepteur, routes, inactivite).await;
+            let _places = (place, part);
+            let _ = une_connexion(flux, adresse, accepteur, routes, l.inactivite).await;
         });
     }
 }

@@ -16,7 +16,7 @@ falsepositives:
   - Mise à jour de Defender (coupure de quelques secondes)
 nexlog:
   score: 61
-  facteurs: {hors_horaires: 12, serveur: 5, mise_a_jour: -20, logiciel_installe: -15}
+  facteurs: {hors_horaires: 12, serveur: 5, mise_a_jour: -10, logiciel_installe: -10}
   annulation:
     action: antivirus_active
     delai: 5m

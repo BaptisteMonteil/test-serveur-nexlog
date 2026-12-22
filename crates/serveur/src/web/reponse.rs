@@ -4,12 +4,13 @@
 use super::alertes::{dossier, enregistrer_reponse, paquet, retenir_habitude};
 use crate::base::lire_reglage;
 use crate::etat::{Echec, Etat};
-use axum::extract::{Form, Path, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{header, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use nexlog_commun::{hexa, maintenant_ms, sha256};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Texte français vers HTML : échappé, avec ses espaces insécables, ses apostrophes
@@ -95,7 +96,16 @@ fn message(titre: &str, texte: &str, nox: &str) -> Response {
     )
 }
 
-pub async fn page(State(e): State<Arc<Etat>>, Path(jeton): Path<String>) -> Response {
+/// Ce que la question recouvre aussi : à lire avant de répondre « Oui ».
+pub fn aussi_html(l: &[String]) -> String {
+    if l.is_empty() {
+        return String::new();
+    }
+    let lignes: String = l.iter().map(|t| format!("<li>{}</li>", texte_html(t))).collect();
+    format!("<p>Au même moment, Nexlog a aussi relevé\u{a0}:</p><ul>{lignes}</ul><p>Répondez «\u{a0}Oui\u{a0}» seulement si tout cela vient de vous.</p>")
+}
+
+pub async fn page(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, Query(nouveau): Query<HashMap<String, String>>) -> Response {
     let p = paquet(&e);
     let r = e
         .base(move |c| {
@@ -120,25 +130,28 @@ pub async fn page(State(e): State<Arc<Etat>>, Path(jeton): Path<String>) -> Resp
     let close = matches!(statut, "resolue" | "faux_positif");
     let deja = d.alerte["reponse"].as_str().unwrap_or("");
     let action = if close {
-        r#"<p class="reponse-etat">Cette alerte est classée. Vous n'avez plus rien à faire.</p>"#.to_string()
+        r#"<p class="reponse-etat">Cette alerte est classée. Vous n’avez plus rien à faire.</p>"#.to_string()
     } else if niveau >= 2 {
-        format!(r#"<p class="reponse-etat">{}</p>"#, if d.joignable { "Votre prestataire est prévenu. Suivez les gestes ci-dessous en l'attendant." } else { "Appelez votre prestataire informatique, puis suivez les gestes ci-dessous." })
+        format!(r#"<p class="reponse-etat">{}</p>"#, if d.joignable { "Votre prestataire est prévenu. Suivez les gestes ci-dessous en l’attendant." } else { "Appelez votre prestataire informatique, puis suivez les gestes ci-dessous." })
     } else if deja == "non" {
         format!(r#"<p class="reponse-etat">Votre réponse est enregistrée. {}</p>"#, if d.joignable { "Votre prestataire est prévenu." } else { "Parlez-en à votre prestataire informatique." })
     } else {
         format!(
-            r#"<form method="post" action="/r/{}" class="reponse-choix"><button class="bouton nuit" name="reponse" value="oui">Oui, c'est nous</button><button class="bouton vif" name="reponse" value="non">Non / Je ne sais pas</button></form>"#,
-            html(&jeton)
+            r#"<form method="post" action="/r/{}" class="reponse-choix"><input type="hidden" name="vus" value="{}"><button class="bouton nuit" name="reponse" value="oui">Oui, c’est nous</button><button class="bouton vif" name="reponse" value="non">Non / Je ne sais pas</button></form>"#,
+            html(&jeton),
+            d.vus
         )
     };
     let question = if niveau == 1 && !close && !d.fiche.question.is_empty() { format!(r#"<p class="reponse-question">{}</p>"#, texte_html(&d.fiche.question)) } else { String::new() };
+    let nouveau = if nouveau.contains_key("nouveau") && !question.is_empty() { r#"<p class="reponse-etat">Nexlog a relevé autre chose depuis : relisez avant de répondre.</p>"# } else { "" };
+    let question = if question.is_empty() { question } else { format!("{nouveau}{question}{}", aussi_html(&d.aussi)) };
     let gestes: String = d.fiche.gestes.iter().map(|g| format!("<li>{}</li>", texte_html(g))).collect();
     let contact = if tel.is_empty() { String::new() } else { format!(r#"<p>Votre prestataire{} : <a href="tel:{}"><strong>{}</strong></a></p>"#, si(&nom), html(&tel.replace(' ', "")), html(&tel)) };
     gabarit(
         &d.fiche.titre,
         &format!(
             r#"<section class="carte reponse-carte niveau-{classe}"><p class="etiquette {classe}"><span class="pastille"></span>{etiquette}</p><h1>{}</h1>{question}{action}
-<h2>Que s'est-il passé ?</h2><p>{}</p><h2>Pourquoi c'est important ?</h2><p>{}</p><h2>Que faire maintenant ?</h2><ol>{gestes}</ol><h2>Quand appeler un expert ?</h2><p>{}</p>{contact}</section>"#,
+<h2>Que s’est-il passé ?</h2><p>{}</p><h2>Pourquoi c’est important ?</h2><p>{}</p><h2>Que faire maintenant ?</h2><ol>{gestes}</ol><h2>Quand appeler un expert ?</h2><p>{}</p>{contact}</section>"#,
             texte_html(&d.fiche.titre),
             texte_html(&d.fiche.passe),
             texte_html(&d.fiche.pourquoi),
@@ -158,17 +171,19 @@ fn si(nom: &str) -> String {
 #[derive(Deserialize)]
 pub struct Choix {
     reponse: String,
+    vus: Option<i64>,
 }
 
 pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, Form(d): Form<Choix>) -> Response {
     let oui = d.reponse == "oui";
     let p = paquet(&e);
+    let retour = format!("/r/{jeton}");
     let r = e
         .base(move |c| {
             let id = alerte_du_lien(c, &jeton)?;
             let ent = lire_reglage(c, "entreprise").filter(|s| !s.is_empty()).unwrap_or("L'entreprise".into());
             let joignable = crate::web::alertes::prestataire_joignable(c);
-            Ok((id, joignable, enregistrer_reponse(c, &p, id, oui, &format!("{ent} (par e-mail)"), maintenant_ms())?))
+            Ok((id, joignable, enregistrer_reponse(c, &p, id, oui, d.vus, &format!("{ent} (par e-mail)"), maintenant_ms())?))
         })
         .await;
     match r {
@@ -186,6 +201,8 @@ pub async fn repondre(State(e): State<Arc<Etat>>, Path(jeton): Path<String>, For
                 message("Merci, votre prestataire est prévenu", "Il vient de recevoir un dossier complet. En attendant, ne modifiez rien sur la machine concernée.", "question")
             }
         }
+        // Du nouveau entre-temps : montrer la page à jour plutôt qu'une erreur.
+        Err(x) if x.0 == StatusCode::CONFLICT => Redirect::to(&format!("{retour}?nouveau=1")).into_response(),
         Err(x) => message("Réponse non enregistrée", &x.1, "question"),
     }
 }

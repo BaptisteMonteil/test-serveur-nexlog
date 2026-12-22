@@ -648,7 +648,7 @@ fn une_reponse_ne_vaut_que_pour_ce_qui_a_ete_confirme() {
     assert_eq!(b.a_traiter().len(), 1);
     let p = regles::charger(None);
     let id = b.a_traiter()[0].0;
-    let r = crate::web::alertes::enregistrer_reponse(&mut b.m.base, &p, id, true, "Léa", t + 5 * MINUTE);
+    let r = crate::web::alertes::enregistrer_reponse(&mut b.m.base, &p, id, true, None, "Léa", t + 5 * MINUTE);
     assert!(matches!(r, Ok(true)));
     b.m.recharger(t + 5 * MINUTE).unwrap();
     // La même adresse : confirmée, silence.
@@ -672,4 +672,48 @@ fn une_alerte_resolue_qui_recommence_revient() {
     assert_eq!(b.a_traiter().len(), 1, "la queue de l'incident");
     b.jouer(1, arret(t + 90 * MINUTE));
     assert_eq!(b.a_traiter().len(), 2, "cela recommence");
+}
+
+#[test]
+fn une_installation_n_excuse_pas_le_pirate() {
+    // Le pirate lance « apt install » pour se fondre dans une mise à jour.
+    let mut b = Banc::nouveau();
+    let t = a(9, 10, 0, 0);
+    b.jouer(2, linux(t, "systemd", "Starting apt-daily-upgrade.service - Daily apt upgrade and clean activities..."));
+    // Un logiciel sérieux : compte système avec un accès, fichier livré par le paquet.
+    b.jouer(2, linux(t + 1000, "useradd", "new user: name=postgres, UID=115, GID=121, home=/var/lib/postgresql, shell=/bin/bash, from=none"));
+    let fichier = |ts, f: &str| EvenementBrut::nouveau(Source::Integrite, ts).champ("type", "fichier").champ("fichier", f.to_string()).champ("categorie", "tâches automatiques").champ("changement", "cree");
+    b.jouer(2, fichier(t + 2000, "/etc/cron.d/postgresql").champ("maj", "oui"));
+    b.tic(t + 5 * MINUTE);
+    assert!(b.a_traiter().is_empty(), "{:?}", b.alertes());
+    // Ce qui ne vient d'aucun paquet garde tout son poids.
+    b.jouer(2, linux(t + 6 * MINUTE, "useradd", "new user: name=support2, UID=1001, GID=1001, home=/home/support2, shell=/bin/bash, from=/dev/pts/0"));
+    assert_eq!(b.a_traiter().len(), 1, "{:?}", b.alertes());
+    b.jouer(2, fichier(t + 7 * MINUTE, "/etc/cron.d/maj"));
+    let n: i64 = b.m.base.query_row("SELECT COUNT(*) FROM signaux WHERE alerte=?1", [b.a_traiter()[0].0], |l| l.get(0)).unwrap();
+    assert_eq!(n, 2, "le fichier du pirate rejoint l'alerte");
+}
+
+#[test]
+fn un_oui_ne_couvre_que_ce_qui_etait_affiche() {
+    use crate::web::alertes::{dossier, enregistrer_reponse};
+    let mut b = Banc::nouveau();
+    let p = regles::charger(None);
+    let t = a(9, 10, 0, 0);
+    let compte = |ts, n: &str| linux(ts, "useradd", &format!("new user: name={n}, UID=1010, GID=1010, home=/home/{n}, shell=/bin/bash, from=/dev/pts/0"));
+    b.jouer(2, compte(t, "stagiaire"));
+    let id = b.a_traiter()[0].0;
+    let avant = dossier(&b.m.base, &p, id).ok().unwrap();
+    assert!(avant.aussi.is_empty());
+    // Pendant que le gérant lit la question, un second compte apparaît.
+    b.jouer(2, compte(t + 5 * MINUTE, "support2"));
+    assert_eq!(b.a_traiter().len(), 1, "une seule question, qui dit tout");
+    let r = enregistrer_reponse(&mut b.m.base, &p, id, true, Some(avant.vus), "Léa", t + 6 * MINUTE);
+    assert!(matches!(&r, Err(e) if e.0 == axum::http::StatusCode::CONFLICT), "le second compte n'a pas été montré");
+    let apres = dossier(&b.m.base, &p, id).ok().unwrap();
+    assert_eq!(apres.signaux.len(), 2);
+    assert!(apres.aussi.len() == 1 && apres.aussi[0].contains("« support2 »"), "{:?}", apres.aussi);
+    assert!(apres.vus > avant.vus);
+    let r = enregistrer_reponse(&mut b.m.base, &p, id, true, Some(apres.vus), "Léa", t + 7 * MINUTE);
+    assert!(matches!(r, Ok(true)));
 }

@@ -16,7 +16,7 @@ falsepositives:
   - Outil de déploiement ou de sauvegarde
 nexlog:
   score: 52
-  facteurs: {hors_horaires: 12, compte_admin: 6, admin_present: -14, mise_a_jour: -10}
+  facteurs: {hors_horaires: 12, compte_admin: 6, admin_present: -14}
   regrouper: [machine, cible]
   silence: 1h
   iso27001: ["5.17", "8.2", "8.16"]

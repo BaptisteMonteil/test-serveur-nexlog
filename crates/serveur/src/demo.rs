@@ -134,7 +134,7 @@ impl Theatre {
     }
 
     fn repondre_oui(&mut self, id: i64, t: i64) -> rusqlite::Result<()> {
-        if crate::web::alertes::enregistrer_reponse(&mut self.m.base, &self.m.paquet, id, true, "Pierre Martin", t).is_ok() {
+        if crate::web::alertes::enregistrer_reponse(&mut self.m.base, &self.m.paquet, id, true, None, "Pierre Martin", t).is_ok() {
             self.m.confirmer_habitudes(id)?;
         }
         self.m.recharger(t)
