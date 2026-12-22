@@ -28,10 +28,12 @@ while [ $# -gt 0 ]; do
         --port-agents) PORT_AGENTS="${2:?}"; shift ;;
         --sans-agent) AVEC_AGENT=non ;;
         --desinstaller)
-            systemctl disable --now nexlog-serveur 2>/dev/null || true
-            rm -f "$SERVICE" "$PROGRAMME"
-            rm -rf /usr/share/nexlog
+            # L'agent de cette machine part avec le serveur auquel il parlait.
+            systemctl disable --now nexlog-agent nexlog-serveur 2>/dev/null || true
+            rm -f "$SERVICE" "$PROGRAMME" /etc/systemd/system/nexlog-agent.service /usr/local/bin/nexlog-agent
+            rm -rf /usr/share/nexlog /var/lib/nexlog-agent
             systemctl daemon-reload
+            userdel nexlog-agent 2>/dev/null || true
             dire "Serveur Nexlog retiré."
             dire "Vos données sont conservées dans /var/lib/nexlog et /etc/nexlog. Pour tout effacer :"
             dire "  sudo rm -rf /var/lib/nexlog /etc/nexlog && sudo userdel nexlog"

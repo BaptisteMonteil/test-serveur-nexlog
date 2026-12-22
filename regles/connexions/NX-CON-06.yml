@@ -20,7 +20,7 @@ nexlog:
   habitude: connexion
   nouveau_seulement: true
   facteurs: {hors_horaires: 10, compte_admin: 10, machine_importante: 5}
-  regrouper: [machine, compte]
+  regrouper: [machine, compte, ip]
   silence: 12h
   iso27001: ["5.15", "8.5", "8.16"]
   fiche:

@@ -21,6 +21,7 @@ CREATE TABLE agents(
   suivante TEXT NOT NULL DEFAULT '',-- certificat renouvelé, pas encore utilisé par l'agent
   suivante_expire INTEGER NOT NULL DEFAULT 0,
   cree INTEGER NOT NULL,
+  installe INTEGER NOT NULL DEFAULT 0, -- dernière installation ou mise à jour de l'agent
   vu INTEGER NOT NULL,
   derive_ms INTEGER NOT NULL DEFAULT 0,
   arret TEXT NOT NULL DEFAULT '',   -- '' | machine | service

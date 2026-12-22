@@ -170,7 +170,7 @@ pub fn surveiller(tx: SyncSender<Element>, rx: Receiver<Element>, arret: Receive
     }
     lire_sources(&c, &positions, &tx)?;
     info!("nexlog-agent {} : surveillance de {}, serveur {}", env!("CARGO_PKG_VERSION"), machine::decrire(0).nom, c.serveur);
-    envoi::tourner(l, positions, rx, arret)
+    envoi::tourner(l, positions, c.integrite, rx, arret)
 }
 
 /// Attend SIGTERM ou SIGINT sans consommer de temps processeur.

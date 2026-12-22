@@ -1,6 +1,7 @@
 //! Contrôle d'intégrité : quelques dizaines de fichiers qui décident qui peut
-//! entrer et ce que la machine lance toute seule. Un simple coup d'œil à leur
-//! date toutes les 30 secondes suffit ; le contenu n'est relu que s'il change.
+//! entrer et ce que la machine lance toute seule. Le noyau Linux nous réveille
+//! quand l'un d'eux change ; ailleurs, un coup d'œil à leur date toutes les
+//! 30 secondes suffit. Le contenu n'est relu que s'il a changé.
 
 use crate::etat::{Element, Marque, Positions};
 use nexlog_commun::{hexa, maintenant_ms, sha256, EvenementBrut, Source};
@@ -28,6 +29,10 @@ const FICHIERS: &[(&str, &str)] = &[
     ("/etc/systemd/system/*.timer", "services"),
     ("/etc/rc.local", "services"),
     ("/etc/pam.d/*", "authentification"),
+    ("/etc/profile", "ouverture de session"),
+    ("/etc/profile.d/*", "ouverture de session"),
+    ("/etc/bash.bashrc", "ouverture de session"),
+    ("/etc/environment", "ouverture de session"),
     ("/etc/ld.so.preload", "programmes du système"),
     ("/root/.ssh/authorized_keys", "clés"),
     ("/home/*/.ssh/authorized_keys", "clés"),
@@ -39,7 +44,7 @@ const FICHIERS: &[(&str, &str)] = &[];
 
 const LU_MAX: u64 = 1024 * 1024;
 
-fn developper(motif: &str) -> Vec<PathBuf> {
+pub fn developper(motif: &str) -> Vec<PathBuf> {
     let Some(i) = motif.find('*') else { return vec![PathBuf::from(motif)] };
     let dossier = &motif[..motif[..i].rfind('/').map(|j| j + 1).unwrap_or(0)];
     let reste = &motif[i + 1..];
@@ -125,20 +130,22 @@ fn comptes_root(t: &[u8]) -> Vec<String> {
 
 pub struct Integrite {
     references: BTreeMap<String, String>,
-    reference_faite: bool,
 }
 
 impl Integrite {
     pub fn nouveau(p: &Positions) -> Integrite {
-        Integrite { references: p.references.clone(), reference_faite: p.references.contains_key("~faite") }
+        Integrite { references: p.references.clone() }
     }
 
-    /// Compare l'état actuel aux références. Le premier passage ne fait que les
-    /// établir : ce qui existait avant Nexlog n'est pas un changement.
+    /// Compare l'état actuel aux références. Le premier passage sur un motif ne fait
+    /// que les établir : ce qui existait avant Nexlog, ou avant qu'une nouvelle
+    /// version s'y intéresse, n'est pas un changement.
     pub fn passage(&mut self, motifs: &[(&str, &str)]) -> Vec<Element> {
         let mut sortie = vec![];
         let mut presents = vec![];
         for (motif, categorie) in motifs {
+            let repere = format!("~{motif}");
+            let premier = !self.references.contains_key(&repere);
             for p in developper(motif) {
                 let cle = p.to_string_lossy().to_string();
                 let Some((sig, droits)) = signature(&p) else { continue };
@@ -159,7 +166,7 @@ impl Integrite {
                 let neuve = format!("{sig}|{droits}|{h}|{detail}");
                 self.references.insert(cle.clone(), neuve.clone());
                 let marque = Marque::Reference(cle.clone(), Some(neuve));
-                if !self.reference_faite {
+                if premier {
                     sortie.push(Element::Avance(marque));
                     continue;
                 }
@@ -194,6 +201,10 @@ impl Integrite {
                 }
                 deposer(&mut sortie, evts, marque);
             }
+            if premier {
+                self.references.insert(repere.clone(), "1".into());
+                sortie.push(Element::Avance(Marque::Reference(repere, Some("1".into()))));
+            }
         }
         // Fichiers disparus.
         let absents: Vec<String> = self.references.keys().filter(|k| k.starts_with('/') && !presents.contains(k)).cloned().collect();
@@ -205,11 +216,6 @@ impl Integrite {
                 c => vec![evenement("fichier", &cle).champ("categorie", c.to_string()).champ("changement", "supprime")],
             };
             deposer(&mut sortie, evts, Marque::Reference(cle, None));
-        }
-        if !self.reference_faite {
-            self.reference_faite = true;
-            self.references.insert("~faite".into(), "1".into());
-            sortie.push(Element::Avance(Marque::Reference("~faite".into(), Some("1".into()))));
         }
         sortie
     }
@@ -285,24 +291,48 @@ fn deposer(sortie: &mut Vec<Element>, mut evts: Vec<EvenementBrut<'static>>, mar
     }
 }
 
+/// Une ronde complète, événements numérotés. Le numéro est fondé sur l'heure et
+/// croissant : pas de doublon après une coupure.
+fn ronde(i: &mut Integrite, dernier: &mut u64) -> Vec<Element> {
+    #[allow(unused_mut)]
+    let mut l = i.passage(FICHIERS);
+    #[cfg(windows)]
+    l.extend(i.demarrages(crate::windows::demarrage::lister()));
+    for e in &mut l {
+        if let Element::Evenement(ev, _) = e {
+            *dernier = (maintenant_ms() as u64 * 1000).max(*dernier + 1);
+            ev.epoque = "integrite".into();
+            ev.position = *dernier;
+        }
+    }
+    l
+}
+
+/// Dernier coup d'œil quand on arrête l'agent : c'est souvent le geste qui suit
+/// une porte dérobée. `positions` contient ce qui est déjà en route.
+pub fn dernier_regard(positions: &Positions) -> Vec<Element> {
+    ronde(&mut Integrite::nouveau(positions), &mut 0)
+}
+
 pub fn tourner(positions: &Positions, intervalle: Duration, tx: SyncSender<Element>) {
     let mut i = Integrite::nouveau(positions);
     let mut dernier = 0u64;
+    #[cfg(target_os = "linux")]
+    let guet = crate::linux::guet::Guet::nouveau();
     loop {
-        #[allow(unused_mut)]
-        let mut l = i.passage(FICHIERS);
-        #[cfg(windows)]
-        l.extend(i.demarrages(crate::windows::demarrage::lister()));
-        for mut e in l {
-            if let Element::Evenement(ev, _) = &mut e {
-                // Numéro croissant fondé sur l'heure : pas de doublon après une coupure.
-                dernier = (maintenant_ms() as u64 * 1000).max(dernier + 1);
-                ev.epoque = "integrite".into();
-                ev.position = dernier;
-            }
+        // Se poster avant de regarder : rien ne passe entre les deux.
+        #[cfg(target_os = "linux")]
+        let poste = guet.as_ref().filter(|g| g.suivre(FICHIERS));
+        for e in ronde(&mut i, &mut dernier) {
             if tx.send(e).is_err() {
                 return;
             }
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(g) = poste {
+            // Prévenu par le noyau : la ronde de contrôle peut être rare.
+            g.attendre(intervalle * 4);
+            continue;
         }
         std::thread::sleep(intervalle);
     }
@@ -361,6 +391,16 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(f("cron.d/a"), std::fs::Permissions::from_mode(0o777)).unwrap();
         assert_eq!(evts(&i.passage(&motifs)), vec![("fichier".to_string(), "droits".to_string())]);
+
+        // Une version suivante surveille un endroit de plus : pas de fausse nouveauté.
+        std::fs::write(f("profile"), "PATH=/bin").unwrap();
+        let prof = format!("{}/profile", d.display());
+        let plus = [motifs[0], motifs[1], motifs[2], (prof.as_str(), "ouverture de session")];
+        assert!(evts(&i.passage(&plus)).is_empty());
+        std::fs::write(f("profile"), "PATH=/tmp:/bin").unwrap();
+        assert_eq!(evts(&i.passage(&plus)), vec![("fichier".to_string(), "contenu".to_string())]);
+        std::fs::remove_file(f("profile")).unwrap();
+        assert_eq!(i.passage(&plus).len(), 1);
 
         // Redémarrage : les références enregistrées évitent toute répétition.
         let mut p = Positions::default();

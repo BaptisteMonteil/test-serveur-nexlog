@@ -38,7 +38,10 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
+UMask=0077
+RemoveIPC=yes
 
 # Garde-fous : l'agent ne doit jamais gêner la machine.
 Nice=10

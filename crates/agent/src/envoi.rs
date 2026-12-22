@@ -29,10 +29,11 @@ struct Envoi {
     modifie: bool,
     enregistre: Instant,
     decrit: Option<Instant>,
+    integrite: bool,
 }
 
 /// `arret` reçoit vrai si toute la machine s'éteint, faux si seul le service s'arrête.
-pub fn tourner(liaison: Liaison, positions: Positions, rx: Receiver<Element>, arret: Receiver<bool>) -> Result<(), String> {
+pub fn tourner(liaison: Liaison, positions: Positions, integrite: bool, rx: Receiver<Element>, arret: Receiver<bool>) -> Result<(), String> {
     let mut e = Envoi {
         liaison,
         positions,
@@ -44,6 +45,7 @@ pub fn tourner(liaison: Liaison, positions: Positions, rx: Receiver<Element>, ar
         modifie: false,
         enregistre: Instant::now(),
         decrit: None,
+        integrite,
     };
     loop {
         e.remplir(&rx)?;
@@ -169,6 +171,21 @@ impl Envoi {
 
     /// Une seule tentative : ne pas retarder l'extinction de la machine.
     fn terminer(mut self, machine: bool) -> Result<(), String> {
+        if !machine && self.integrite {
+            // Ce qui est déjà dans le lot compte comme vu, pour ne pas le redire.
+            let mut vues = self.positions.clone();
+            self.marques.iter().for_each(|m| vues.avancer(m.clone()));
+            for e in crate::integrite::dernier_regard(&vues) {
+                match e {
+                    Element::Evenement(ev, m) => {
+                        self.lot.push(ev);
+                        self.marques.push(m);
+                    }
+                    Element::Avance(m) => self.marques.push(m),
+                    _ => {}
+                }
+            }
+        }
         self.lot.push(interne(if machine { "arret_machine" } else { "arret_service" }));
         if self.envoyer(Some(if machine { "machine" } else { "service" })).is_ok() {
             self.valider();

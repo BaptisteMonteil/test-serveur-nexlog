@@ -118,6 +118,9 @@ struct InfoAgent {
     importante: bool,
     admins: Vec<String>,
     cree: i64,
+    /// Dernière installation ou mise à jour de l'agent.
+    installe: i64,
+    version: String,
     vu: i64,
     arret: String,
     muet: bool,
@@ -164,6 +167,20 @@ struct SignalOuvert {
     ajout: u32,
     /// Répétitions déjà gardées comme preuves.
     preuves: u32,
+    /// Compte et adresse en cause (0 : plusieurs, ou aucun).
+    compte: u64,
+    ip: u64,
+    /// Raison de l'écart : les répétitions écartées pour la même raison se comptent
+    /// ensemble.
+    motif: u64,
+}
+
+fn empreinte(s: &str) -> u64 {
+    if s.is_empty() {
+        0
+    } else {
+        Hache::default().ajouter(s).fin()
+    }
 }
 
 struct Signal {
@@ -272,7 +289,7 @@ impl Moteur {
     pub fn recharger(&mut self, maintenant: i64) -> rusqlite::Result<()> {
         self.reglages = Reglages::charger(&self.base);
         self.agents = {
-            let mut r = self.base.prepare("SELECT id,nom,surnom,role,importante,admins,cree,vu,arret,muet FROM agents WHERE retire=0")?;
+            let mut r = self.base.prepare("SELECT id,nom,surnom,role,importante,admins,cree,vu,arret,muet,installe,version FROM agents WHERE retire=0")?;
             let v: Vec<(i64, InfoAgent)> = r
                 .query_map([], |l| {
                     let (nom, surnom): (String, String) = (l.get(1)?, l.get(2)?);
@@ -287,6 +304,8 @@ impl Moteur {
                             vu: l.get(7)?,
                             arret: l.get(8)?,
                             muet: l.get(9)?,
+                            installe: l.get(10)?,
+                            version: l.get(11)?,
                         },
                     ))
                 })?
@@ -351,7 +370,7 @@ impl Moteur {
         // Signaux rattachés : évite de créer un doublon après un redémarrage.
         self.signaux.clear();
         let mut r = self.base.prepare(
-            "SELECT s.cle,s.id,s.alerte,s.dernier,s.score,s.regle,a.statut,COALESCE(a.close,0) FROM signaux s JOIN alertes a ON a.id=s.alerte
+            "SELECT s.cle,s.id,s.alerte,s.dernier,s.score,s.regle,a.statut,COALESCE(a.close,0),s.compte,s.ip FROM signaux s JOIN alertes a ON a.id=s.alerte
              WHERE a.statut IN ('nouvelle','en_cours') OR s.dernier>?1 OR a.close>?1",
         )?;
         let mut l = r.query([maintenant - JOUR])?;
@@ -362,6 +381,9 @@ impl Moteur {
             let silence = match statut.as_str() {
                 // Classée « faux positif » sans exception : ne pas redemander avant demain.
                 "faux_positif" => JOUR,
+                // Résolue : si cela recommence, ce ne l'était pas. Les règles qui
+                // décrivent un état durable gardent leur propre délai.
+                "resolue" if r.silence < JOUR => r.silence.min(30 * MINUTE),
                 _ => r.silence,
             };
             self.signaux.insert(
@@ -374,6 +396,9 @@ impl Moteur {
                     score: x.get(4)?,
                     ajout: 0,
                     preuves: 0,
+                    compte: empreinte(&x.get::<_, String>(8)?),
+                    ip: empreinte(&x.get::<_, String>(9)?),
+                    motif: 0,
                 },
             );
             if vivante {
@@ -466,10 +491,14 @@ impl Moteur {
             Some(e) => {
                 a.arret = e.arret.clone().unwrap_or_default();
                 a.admins = e.admins.clone();
+                if a.version != e.version {
+                    a.installe = maintenant;
+                    a.version = e.version.clone();
+                }
                 self.base
                     .prepare_cached(
                         "UPDATE agents SET vu=?2, ip=?3, derive_ms=?4, arret=?5, muet=0, version=?6, systeme=?7, memoire_ko=?8, cpu_ms=?9,
-                         demarre=?10, sources=?11, admins=?12, nom=?13 WHERE id=?1",
+                         demarre=?10, sources=?11, admins=?12, nom=?13, installe=?14 WHERE id=?1",
                     )?
                     .execute(params![
                         agent,
@@ -484,7 +513,8 @@ impl Moteur {
                         e.demarre,
                         serde_json::to_string(&e.sources).unwrap_or_default(),
                         serde_json::to_string(&e.admins).unwrap_or_default(),
-                        e.nom
+                        e.nom,
+                        a.installe
                     ])?;
             }
             None => {
@@ -674,11 +704,12 @@ impl Moteur {
             // habitudes est moins fiable. Les règles sans habitude ne changent pas.
             Facteur::Apprentissage => apprend && r.habitude.is_some(),
             // Seulement ce que notre programme d'installation fait lui-même : régler
-            // l'audit, créer son service et son compte. Rien d'autre n'est excusé.
+            // l'audit, poser son service, créer son compte. Rien d'autre n'est excusé.
             Facteur::InstallationNexlog => {
                 let a_nous = |t: &str| t.to_ascii_lowercase().contains("nexlog");
-                (e.action == Action::AuditModifie || a_nous(&e.service) || a_nous(&e.cible))
-                    && agent.map(|a| (e.ts - a.cree).abs() < 15 * MINUTE).unwrap_or(false)
+                let notre_fichier = matches!(e.fichier.rsplit('/').next(), Some("nexlog-agent.service" | "nexlog-serveur.service"));
+                (e.action == Action::AuditModifie || a_nous(&e.service) || a_nous(&e.cible) || notre_fichier)
+                    && agent.map(|a| (e.ts - a.installe).abs() < 15 * MINUTE).unwrap_or(false)
             }
         }
     }
@@ -704,14 +735,17 @@ impl Moteur {
         }
         let score = score.clamp(0, 100);
         let encore_ouverte = |id: i64| self.ouvertes.iter().any(|o| o.id == id && !o.statut_info);
-        if let Some(s) = self.signaux.get(&cle).map(|s| (s.alerte, s.dernier, s.silence, s.score)) {
-            let (alerte, dernier, silence, ancien) = s;
-            let encore = match alerte {
+        // Un signal écarté n'impose jamais le silence : son exception a pu finir, et
+        // une surveillance arrêtée puis relancée ce matin peut l'être encore ce soir.
+        if let Some(s) = self.signaux.get(&cle).filter(|s| s.alerte != 0) {
+            let encore = if s.alerte > 0 {
                 // Alerte encore à traiter : même problème, quelle que soit l'ancienneté.
-                a if a > 0 => encore_ouverte(a) || e.ts - dernier <= silence.max(6 * HEURE),
-                // Écarté parce que peu grave : à réexaminer si cela s'aggrave.
-                0 => e.ts - dernier <= silence && score <= ancien,
-                _ => e.ts - dernier <= silence,
+                encore_ouverte(s.alerte) || e.ts - s.dernier <= s.silence.max(6 * HEURE)
+            } else {
+                // Alerte classée : seule la suite du même fait se tait, pas un autre
+                // compte ni une autre adresse.
+                let meme = |a: u64, b: &str| a == 0 || a == empreinte(b);
+                e.ts - s.dernier <= s.silence && meme(s.compte, &e.compte) && meme(s.ip, &e.ip)
             };
             if encore {
                 let s = self.signaux.get_mut(&cle).unwrap();
@@ -825,17 +859,43 @@ impl Moteur {
 
     /// Garde la trace d'un signal écarté : « Pourquoi n'ai-je pas été prévenu ? »
     fn ecarter(&mut self, s: Signal, motif: &str, exception: i64) -> rusqlite::Result<()> {
-        let (cle, agent, dernier, score) = (s.cle, s.agent, s.d.dernier, s.score);
+        let (cle, agent, dernier) = (s.cle, s.agent, s.d.dernier);
         let silence = self.paquet.regles[s.regle].silence;
-        let id = self.inserer_signal(&s, None, motif)?;
-        self.signaux.insert(cle, SignalOuvert { id, alerte: 0, dernier, silence, score, ajout: 0, preuves: 0 });
-        self.compteur(agent, dernier).ecartes += 1;
+        let raison = empreinte(motif);
+        match self.signaux.get_mut(&cle).filter(|x| x.alerte == 0 && x.motif == raison && dernier - x.dernier <= silence.max(HEURE)) {
+            // Même fait, même raison : compté, sans nouvelle ligne.
+            Some(x) => {
+                x.ajout += 1;
+                x.dernier = x.dernier.max(dernier);
+            }
+            None => {
+                self.vider_ajouts()?;
+                let id = self.inserer_signal(&s, None, motif)?;
+                self.signaux.insert(cle, SignalOuvert { motif: raison, ..self.ouvrir_signal(&s, id, 0) });
+                self.compteur(agent, dernier).ecartes += 1;
+            }
+        }
         if exception > 0 {
             self.base
                 .prepare_cached("UPDATE exceptions SET utilisations=utilisations+1, derniere=?2 WHERE id=?1")?
                 .execute(params![exception, dernier])?;
         }
         Ok(())
+    }
+
+    fn ouvrir_signal(&self, s: &Signal, id: i64, alerte: i64) -> SignalOuvert {
+        SignalOuvert {
+            id,
+            alerte,
+            dernier: s.d.dernier,
+            silence: self.paquet.regles[s.regle].silence,
+            score: s.score,
+            ajout: 0,
+            preuves: 0,
+            compte: empreinte(&s.compte),
+            ip: empreinte(&s.ip),
+            motif: 0,
+        }
     }
 
     fn inserer_signal(&mut self, s: &Signal, alerte: Option<i64>, motif: &str) -> rusqlite::Result<i64> {
@@ -983,7 +1043,7 @@ impl Moteur {
         let sid = self.inserer_signal(&s, Some(id), "")?;
         self.base.execute("UPDATE alertes SET signal=?2 WHERE id=?1", [id, sid])?;
         let r = &self.paquet.regles[s.regle];
-        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0, preuves: 0 });
+        self.signaux.insert(s.cle, self.ouvrir_signal(&s, sid, id));
         self.ouvertes.push(Ouverte {
             id,
             dernier: s.d.dernier,
@@ -1009,7 +1069,7 @@ impl Moteur {
         let id = self.ouvertes[k].id;
         let sid = self.inserer_signal(&s, Some(id), "")?;
         let r = &self.paquet.regles[s.regle];
-        self.signaux.insert(s.cle, SignalOuvert { id: sid, alerte: id, dernier: s.d.dernier, silence: r.silence, score: s.score, ajout: 0, preuves: 0 });
+        self.signaux.insert(s.cle, self.ouvrir_signal(&s, sid, id));
         let (t, rid) = (r.tactique as u8, r.id.clone());
         let titre = crate::traduction::titre(&r.fiche.titre, &s.valeurs);
         let o = &mut self.ouvertes[k];
@@ -1408,14 +1468,14 @@ pub fn enregistrer_agent(
     match connu {
         Some(id) => {
             c.execute(
-                "UPDATE agents SET nom=?2, os=?3, systeme=?4, arch=?5, version=?6, ip=?7, empreinte=?8, cert_expire=?9, vu=?10, retire=0, arret='', muet=0 WHERE id=?1",
+                "UPDATE agents SET nom=?2, os=?3, systeme=?4, arch=?5, version=?6, ip=?7, empreinte=?8, cert_expire=?9, vu=?10, installe=?10, retire=0, arret='', muet=0 WHERE id=?1",
                 params![id, etat.nom, etat.os, etat.systeme, etat.arch, etat.version, ip, empreinte, expire, maintenant],
             )?;
             Ok(id)
         }
         None => {
             c.execute(
-                "INSERT INTO agents(machine,nom,os,systeme,arch,role,version,ip,empreinte,cert_expire,cree,vu) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?11)",
+                "INSERT INTO agents(machine,nom,os,systeme,arch,role,version,ip,empreinte,cert_expire,cree,vu,installe) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?11,?11)",
                 params![machine, etat.nom, etat.os, etat.systeme, etat.arch, role, etat.version, ip, empreinte, expire, maintenant],
             )?;
             Ok(c.last_insert_rowid())

@@ -1,6 +1,7 @@
 //! Lecture des journaux sous Linux.
 
 pub mod fichiers;
+pub mod guet;
 pub mod journal;
 
 /// Programmes suivis dans le journal système.

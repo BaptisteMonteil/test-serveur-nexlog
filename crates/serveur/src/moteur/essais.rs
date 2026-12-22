@@ -592,3 +592,84 @@ fn machines_clonees_et_reinstallees() {
     // Renommée puis réinstallée longtemps après : c'est toujours la même.
     assert_eq!(poser("SRV-NOUVEAU", "e", t + 30 * JOUR), modele);
 }
+
+#[test]
+fn notre_mise_a_jour_ne_derange_pas() {
+    let service_change = |ts| {
+        EvenementBrut::nouveau(Source::Integrite, ts)
+            .champ("type", "fichier")
+            .champ("fichier", "/etc/systemd/system/nexlog-agent.service")
+            .champ("categorie", "services")
+            .champ("changement", "contenu")
+    };
+    // Une nouvelle version de l'agent s'annonce, puis son service a changé.
+    let mut b = Banc::nouveau();
+    let t = a(9, 10, 0, 0);
+    let etat = EtatAgent { nom: "SRV-FICHIERS".into(), version: "9.9.9".into(), ..Default::default() };
+    b.m.traiter(2, "192.168.1.50", Lot { v: 1, envoye: t, etat: Some(etat), ev: vec![] }, t).unwrap();
+    b.jouer(2, service_change(t + 5_000));
+    b.tic(t + 10 * MINUTE);
+    assert!(b.a_traiter().is_empty(), "{:?}", b.a_traiter());
+    // Le même changement, sans mise à jour : quelqu'un touche à la surveillance.
+    let mut b = Banc::nouveau();
+    b.jouer(2, service_change(t));
+    b.tic(t + 10 * MINUTE);
+    assert_eq!(b.a_traiter().len(), 1);
+}
+
+fn agent_dit(ts: i64, quoi: &'static str) -> EvenementBrut<'static> {
+    EvenementBrut::nouveau(Source::Agent, ts).origine(quoi)
+}
+
+#[test]
+fn un_signal_ecarte_n_impose_pas_le_silence() {
+    let mut b = Banc::nouveau();
+    let t = a(9, 9, 0, 0);
+    // Relancée aussitôt, deux fois de suite : écarté, sur une seule ligne.
+    for i in 0..2 {
+        b.jouer(2, agent_dit(t + i * 10 * MINUTE, "arret_service"));
+        b.jouer(2, agent_dit(t + i * 10 * MINUTE + 20_000, "demarrage"));
+    }
+    b.tic(t + 30 * MINUTE);
+    assert!(b.a_traiter().is_empty());
+    assert_eq!(b.ecartes().len(), 1);
+    // Une heure plus tard, arrêtée pour de bon : le matin ne doit pas le cacher.
+    b.jouer(2, agent_dit(t + HEURE, "arret_service"));
+    b.tic(t + HEURE + 6 * MINUTE);
+    assert_eq!(b.a_traiter().iter().map(|x| x.2.as_str()).collect::<Vec<_>>(), ["NX-PRO-08"]);
+}
+
+#[test]
+fn une_reponse_ne_vaut_que_pour_ce_qui_a_ete_confirme() {
+    let mut b = Banc::nouveau();
+    let t = a(9, 10, 0, 0);
+    let entree = |ts, ip: &str| linux(ts, "sshd-session", &format!("Accepted password for paul from {ip} port 50000 ssh2"));
+    b.jouer(2, entree(t, "203.0.113.9"));
+    assert_eq!(b.a_traiter().len(), 1);
+    let p = regles::charger(None);
+    let id = b.a_traiter()[0].0;
+    let r = crate::web::alertes::enregistrer_reponse(&mut b.m.base, &p, id, true, "Léa", t + 5 * MINUTE);
+    assert!(matches!(r, Ok(true)));
+    b.m.recharger(t + 5 * MINUTE).unwrap();
+    // La même adresse : confirmée, silence.
+    b.jouer(2, entree(t + 20 * MINUTE, "203.0.113.9"));
+    assert_eq!(b.a_traiter().len(), 1);
+    // Une autre adresse sur le même compte : personne ne l'a confirmée.
+    b.jouer(2, entree(t + 40 * MINUTE, "198.51.100.77"));
+    assert_eq!(b.a_traiter().len(), 2, "{:?}", b.alertes());
+}
+
+#[test]
+fn une_alerte_resolue_qui_recommence_revient() {
+    let mut b = Banc::nouveau();
+    let t = a(9, 10, 0, 0);
+    let arret = |ts| win(ts, "Security", 1102, &[("SubjectUserName", "x")]);
+    b.jouer(1, arret(t));
+    assert_eq!(b.a_traiter().len(), 1);
+    b.m.base.execute("UPDATE alertes SET statut='resolue', close=?1", [t + 10 * MINUTE]).unwrap();
+    b.m.recharger(t + 10 * MINUTE).unwrap();
+    b.jouer(1, arret(t + 15 * MINUTE));
+    assert_eq!(b.a_traiter().len(), 1, "la queue de l'incident");
+    b.jouer(1, arret(t + 90 * MINUTE));
+    assert_eq!(b.a_traiter().len(), 2, "cela recommence");
+}

@@ -9,7 +9,7 @@ logsource: {product: nexlog}
 detection:
   fichier:
     action: fichier_modifie
-    groupe: [accès à distance, "droits d'administrateur", tâches automatiques, services, authentification]
+    groupe: [accès à distance, "droits d'administrateur", tâches automatiques, services, authentification, ouverture de session]
   condition: fichier
 level: medium
 falsepositives:
