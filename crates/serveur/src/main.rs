@@ -44,6 +44,7 @@ Utilisation : nexlog-serveur [--config FICHIER] COMMANDE
 
 fn main() -> ExitCode {
     systeme::fichiers_prives();
+    systeme::regler_memoire();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut chemin = PathBuf::from("/etc/nexlog/serveur.toml");
     if let Some(i) = args.iter().position(|a| a == "--config") {

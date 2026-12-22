@@ -28,12 +28,12 @@ les huit étapes.
 
 | Mesure | Résultat |
 |---|---|
-| Événements reçus, analysés et enregistrés | 52 000 par seconde, sur 300 000 événements |
-| Mémoire du serveur | 10 Mo au démarrage, 24 Mo après 300 000 événements, 50 Mo après 2 millions |
+| Événements reçus, analysés et enregistrés | 63 000 par seconde sur 300 000 événements, encore 51 000 par seconde jusqu'à 2 millions |
+| Mémoire du serveur | 10 Mo au démarrage, 27 Mo avec 2 millions d'événements en base |
 | Processeur du serveur, 50 machines actives | moins de 0,1 % |
 | Place sur le disque | 230 octets par événement |
-| Affichage d'une page, 2 millions d'événements en base | 7 à 13 millisecondes côté serveur |
-| Recherche d'un mot dans 2 millions d'événements | 3,5 secondes |
+| Préparation d'une page, 2 millions d'événements en base | 1 à 6 millisecondes ; 70 en filtrant les journaux par sujet |
+| Recherche d'un mot absent dans 2 millions d'événements | 1,5 seconde |
 | Du fait à l'enregistrement sur le serveur | 1,9 seconde en médiane, 2 secondes au plus (12 mesures) |
 | Agent Linux | 9 à 13 Mo en mémoire, dont 0,9 Mo en propre ; 0,04 seconde de processeur en 3 minutes |
 | Agent Windows | 9 Mo en mémoire, dont 2,3 Mo en propre ; 0,06 seconde de processeur en 2 minutes |

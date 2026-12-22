@@ -137,6 +137,18 @@ mod propre {
     }
 }
 
+/// La glibc garde la mémoire libérée pour la prochaine fois. Vérifier un mot de passe
+/// en demande 19 Mo : mieux vaut les rendre au système aussitôt.
+pub fn regler_memoire() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY : appels sans pointeur, avant la création de tout autre fil.
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 2);
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 256 * 1024);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 256 * 1024);
+    }
+}
+
 pub use propre::{attendre_arret, disque, fichiers_prives, prendre_identite, pret};
 
 pub fn adresses_locales() -> Vec<std::net::IpAddr> {

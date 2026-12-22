@@ -171,7 +171,8 @@ fn veiller(base: &std::path::Path, minutes: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Débit : chaque machine envoie ses lots à la suite, comme après une longue coupure.
+/// Débit : chaque machine envoie ses lots à la suite, du plus ancien au plus récent,
+/// comme après une coupure de quatre semaines.
 fn charge(base: &std::path::Path, total: u64, par_lot: usize) -> Result<(), String> {
     let n = nombre_de_machines(base);
     if n == 0 {
@@ -188,10 +189,11 @@ fn charge(base: &std::path::Path, total: u64, par_lot: usize) -> Result<(), Stri
                 let mut a = Alea::nouveau(i as u64 + 1);
                 let (mut k, mut envoyes) = (maintenant_ms() as u64 * 1000, 0u64);
                 while envoyes < part {
-                    // Une journée ordinaire, attribuée à cette machine.
+                    // Des journées ordinaires, attribuées à cette machine.
+                    let jour = minuit - (27 - 27 * envoyes as i64 / part as i64) * 86_400_000;
                     let mut ev: Vec<_> = vec![];
                     while ev.len() < par_lot {
-                        ev.extend(nexlog_simulateur::journee(&mut a, minuit, 1, 100).into_iter().map(|f| f.1));
+                        ev.extend(nexlog_simulateur::journee(&mut a, jour, 1, 100).into_iter().map(|f| f.1));
                     }
                     ev.truncate(par_lot);
                     for e in ev.iter_mut() {
