@@ -210,6 +210,8 @@ fn verifier() -> Result<(), String> {
         println!("[{}] {t}", if ok { "OK" } else { "!!" });
         bon &= ok;
     };
+    let m = machine::decrire(0);
+    dire(true, format!("{}, {}, {}", m.nom, m.systeme, if m.role == "serveur" { "serveur" } else { "poste de travail" }));
     match config::charger() {
         Err(e) => dire(false, e),
         Ok(c) => {

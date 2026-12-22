@@ -43,7 +43,7 @@ jobs:
           key: windows-${{ hashFiles('Cargo.lock') }}
       - run: rustup update stable --no-self-update; rustup default stable
       - name: Tests de l'agent
-        run: cargo test --locked --profile essai -p nexlog-agent -p nexlog-commun -- --nocapture
+        run: cargo test --locked --profile essai -p nexlog-agent -p nexlog-commun -- --nocapture -- --nocapture
       - name: Construction
         run: cargo build --locked --profile essai -p nexlog-agent -p nexlog-serveur
       - name: Essai complet

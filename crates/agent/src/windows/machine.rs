@@ -107,3 +107,18 @@ pub fn consommation() -> (u64, u64) {
         (ko, ms)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn description_lue_dans_le_registre() {
+        let k = ouvrir(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion").expect("clé CurrentVersion");
+        let genre = k.texte("InstallationType");
+        println!("InstallationType {genre:?}, serveur {}, {}, {}", est_serveur(), version(), nom());
+        assert_eq!(genre.expect("InstallationType").starts_with("Server"), est_serveur());
+        assert!(version().contains("build") && !identifiant().is_empty() && !admins().is_empty());
+        // Le groupe Administrateurs, dans la langue de cette machine.
+        assert!(nom_du_sid("S-1-5-32-544").is_some_and(|n| n.contains('\\')));
+    }
+}
