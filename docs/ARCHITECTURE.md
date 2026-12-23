@@ -81,8 +81,8 @@ la porte d'entrée.
 
 **SQLite plutôt que PostgreSQL.** Un seul programme écrit, sur une seule machine : c'est exactement le cas prévu par SQLite.
 La base suit 50 000 événements par seconde en écriture, là où une PME en produit quelques-uns par minute. En échange : rien
-à installer, à mettre à jour ni à sauvegarder séparément. PostgreSQL redeviendrait utile pour plusieurs serveurs, ou pour
-plusieurs dizaines de clients sur une même console.
+à installer, à mettre à jour ni à sauvegarder séparément. PostgreSQL ne redeviendrait utile que si plusieurs serveurs
+devaient partager la même base.
 
 **Un moteur Sigma maison.** Les règles gardent le format ouvert Sigma, lisible par toute la profession. Les convertisseurs
 existants produisent des requêtes pour d'autres SIEM ; Nexlog évalue les règles au passage, sans base à interroger, et y
@@ -94,7 +94,7 @@ d'ailleurs.
 
 ## Limites de cette version
 
-- Une seule entreprise par serveur. La console du prestataire, qui suivrait plusieurs clients, reste à faire.
+- Une seule entreprise par serveur. C'est un choix : la base et les archives de chaque client restent chez lui.
 - E-mails seulement : ni SMS, ni appel, ni messagerie instantanée.
 - Nexlog observe et prévient. Il ne bloque rien, n'isole aucune machine.
 - Pas d'équipements réseau (pare-feu, NAS, bornes Wi-Fi) : seuls Windows et Linux ont un agent. Un serveur Linux qui reçoit
